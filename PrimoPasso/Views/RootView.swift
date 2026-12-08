@@ -1,0 +1,87 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Group {
+            if let error = model.loadError {
+                ContentUnavailableView("Guide content could not load", systemImage: "exclamationmark.triangle",
+                                       description: Text("The bundled guide is damaged. Please reinstall the app.\n\(error)"))
+            } else {
+                switch model.mode {
+                case .launch: LaunchView()
+                case .story:
+                    if let demo = model.demo { StoryView(session: demo) }
+                case .journey: MainTabView()
+                }
+            }
+        }
+        .background(Color.paper.ignoresSafeArea())
+    }
+}
+
+struct LaunchView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                Spacer(minLength: 24)
+                ArrivalIllustration()
+                    .frame(height: 140)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Primo Passo")
+                        .font(.largeTitle.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Your first steps in Italy")
+                        .font(.title3)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+                Text("Understand your next step, prepare what to bring and say, and find people who can help. Works offline.")
+                    .font(.body)
+                VStack(spacing: 12) {
+                    Button { model.startStory() } label: {
+                        Label("Explore the story — about 3 minutes", systemImage: "book")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    Button { model.startJourney() } label: {
+                        Label("Start my journey", systemImage: "figure.walk")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                }
+            }
+            .foregroundStyle(Color.ink)
+            .padding(24)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Original lightweight illustration drawn in code: a notebook page with a path of steps.
+struct ArrivalIllustration: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let page = CGRect(x: size.width / 2 - 90, y: 10, width: 180, height: size.height - 20)
+            ctx.fill(Path(roundedRect: page, cornerRadius: 14), with: .color(.card))
+            ctx.stroke(Path(roundedRect: page, cornerRadius: 14), with: .color(.ink.opacity(0.25)), lineWidth: 1.5)
+            for i in 0..<4 {
+                let y = page.minY + 26 + CGFloat(i) * 24
+                var line = Path(); line.move(to: CGPoint(x: page.minX + 20, y: y)); line.addLine(to: CGPoint(x: page.maxX - 20, y: y))
+                ctx.stroke(line, with: .color(.ink.opacity(0.12)), lineWidth: 1)
+            }
+            let steps: [CGPoint] = [CGPoint(x: page.minX + 34, y: page.maxY - 22), CGPoint(x: page.midX - 10, y: page.midY + 6),
+                                    CGPoint(x: page.maxX - 34, y: page.minY + 30)]
+            var path = Path(); path.move(to: steps[0]); path.addLine(to: steps[1]); path.addLine(to: steps[2])
+            ctx.stroke(path, with: .color(.terracotta), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+            for (i, p) in steps.enumerated() {
+                let r: CGFloat = i == 2 ? 9 : 6
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                         with: .color(i == 2 ? .sage : .ink))
+            }
+        }
+    }
+}

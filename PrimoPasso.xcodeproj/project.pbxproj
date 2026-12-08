@@ -1,0 +1,532 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0EF885B9AB96A2EED5DBEF2F /* content-en.json in Resources */ = {isa = PBXBuildFile; fileRef = 2534985FB8A010B77602D214 /* content-en.json */; };
+		14554836214CF87270D4D459 /* RomeTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40E8B933D309EE1A5DE78CF /* RomeTime.swift */; };
+		251E90E696E8137998CD4969 /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F341EE293250BE67233DF83 /* StoryView.swift */; };
+		42B4A64F4DF1B28504647361 /* PrimoPassoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C5DE8B35988788E44B7F3F /* PrimoPassoTests.swift */; };
+		7E21D392390F970391B3AAA1 /* ProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E6661777DA0266BB7CDB79 /* ProgressStore.swift */; };
+		910CAD2A7217819C5D721168 /* ContentRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817442B26D911E3EBB1CACC9 /* ContentRepository.swift */; };
+		940294FF5818AB4B1B8C342E /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E627468F82FCB84A8B3C4A58 /* MainTabView.swift */; };
+		96BD29C83ABA3E7D114D1ED7 /* PhraseCardBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A77DBCF62FC2D377D061BB0 /* PhraseCardBuilder.swift */; };
+		99BB1AB9149798E78C771395 /* UserStateModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1584E7C6A2A09F01593FAE2 /* UserStateModels.swift */; };
+		B9CD04004819FE4B034D28F0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */; };
+		CFAF85D36DF4E1F416644016 /* ContentModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C54DDED74623C2CB27BF5A1 /* ContentModels.swift */; };
+		D1E14DBBF1DE6F9A443826A9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8CA0CB1A6B7FAE63721AAE5 /* RootView.swift */; };
+		DD9AA31341F74E6DC2D70C51 /* JourneyEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66F931B404C99A7534BF7FD9 /* JourneyEngine.swift */; };
+		E604F9C10017BB0B15D5F8B0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3294C923D1E4874EF1DA51 /* Theme.swift */; };
+		EE28BAEDBD75F6746867521F /* PrimoPassoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80055C87E45D6FE89211599E /* PrimoPassoApp.swift */; };
+		F0ACBFB526468EEB48A6BD47 /* DemoSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817B86B2EADBF392B1D4DBA9 /* DemoSession.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2B09E8E54D1D85A054C6E15E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E4BF4CEE006F0876FCFBEF7B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ECD86F83B0849C2FBC17013B;
+			remoteInfo = PrimoPasso;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0C54DDED74623C2CB27BF5A1 /* ContentModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentModels.swift; sourceTree = "<group>"; };
+		23C5DE8B35988788E44B7F3F /* PrimoPassoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimoPassoTests.swift; sourceTree = "<group>"; };
+		2534985FB8A010B77602D214 /* content-en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "content-en.json"; sourceTree = "<group>"; };
+		4A77DBCF62FC2D377D061BB0 /* PhraseCardBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseCardBuilder.swift; sourceTree = "<group>"; };
+		59E6661777DA0266BB7CDB79 /* ProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressStore.swift; sourceTree = "<group>"; };
+		66F931B404C99A7534BF7FD9 /* JourneyEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyEngine.swift; sourceTree = "<group>"; };
+		80055C87E45D6FE89211599E /* PrimoPassoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimoPassoApp.swift; sourceTree = "<group>"; };
+		817442B26D911E3EBB1CACC9 /* ContentRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentRepository.swift; sourceTree = "<group>"; };
+		817B86B2EADBF392B1D4DBA9 /* DemoSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoSession.swift; sourceTree = "<group>"; };
+		8F341EE293250BE67233DF83 /* StoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryView.swift; sourceTree = "<group>"; };
+		B1584E7C6A2A09F01593FAE2 /* UserStateModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserStateModels.swift; sourceTree = "<group>"; };
+		B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		C11399FC55C3EB28FB0B62CE /* PrimoPassoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PrimoPassoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D40E8B933D309EE1A5DE78CF /* RomeTime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RomeTime.swift; sourceTree = "<group>"; };
+		D70ACE9AF86466F7418CC474 /* PrimoPasso.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PrimoPasso.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D8CA0CB1A6B7FAE63721AAE5 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		E627468F82FCB84A8B3C4A58 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		FE3294C923D1E4874EF1DA51 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		127F6B38D0332891E2B01687 /* Story */ = {
+			isa = PBXGroup;
+			children = (
+				8F341EE293250BE67233DF83 /* StoryView.swift */,
+			);
+			path = Story;
+			sourceTree = "<group>";
+		};
+		1F188C697C93F508DD20A58D /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				FE3294C923D1E4874EF1DA51 /* Theme.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		40FBCBC7FF8167C739839119 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D70ACE9AF86466F7418CC474 /* PrimoPasso.app */,
+				C11399FC55C3EB28FB0B62CE /* PrimoPassoTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		51559E8D6EF29DDD03240BEF /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				817442B26D911E3EBB1CACC9 /* ContentRepository.swift */,
+				66F931B404C99A7534BF7FD9 /* JourneyEngine.swift */,
+				4A77DBCF62FC2D377D061BB0 /* PhraseCardBuilder.swift */,
+				59E6661777DA0266BB7CDB79 /* ProgressStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		55E667EBE9C74DFFE75A759D /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				E627468F82FCB84A8B3C4A58 /* MainTabView.swift */,
+			);
+			path = Main;
+			sourceTree = "<group>";
+		};
+		63C381B52EEEA728948464EE /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				D8CA0CB1A6B7FAE63721AAE5 /* RootView.swift */,
+				1F188C697C93F508DD20A58D /* Components */,
+				55E667EBE9C74DFFE75A759D /* Main */,
+				127F6B38D0332891E2B01687 /* Story */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		760F4C0AEC41BBC85FBBA741 /* PrimoPasso */ = {
+			isa = PBXGroup;
+			children = (
+				DB3A9514CEFB26CD585948B7 /* App */,
+				B58E8233389C5AF4D3D2A831 /* Models */,
+				9206BD02F8C75C14620C0BAD /* Resources */,
+				51559E8D6EF29DDD03240BEF /* Services */,
+				63C381B52EEEA728948464EE /* Views */,
+			);
+			path = PrimoPasso;
+			sourceTree = "<group>";
+		};
+		9206BD02F8C75C14620C0BAD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				2534985FB8A010B77602D214 /* content-en.json */,
+				B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9327046A2FBEF0DFDA9F41CE = {
+			isa = PBXGroup;
+			children = (
+				760F4C0AEC41BBC85FBBA741 /* PrimoPasso */,
+				E49F555CB006934DA42B578F /* PrimoPassoTests */,
+				40FBCBC7FF8167C739839119 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B58E8233389C5AF4D3D2A831 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				0C54DDED74623C2CB27BF5A1 /* ContentModels.swift */,
+				D40E8B933D309EE1A5DE78CF /* RomeTime.swift */,
+				B1584E7C6A2A09F01593FAE2 /* UserStateModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		DB3A9514CEFB26CD585948B7 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				817B86B2EADBF392B1D4DBA9 /* DemoSession.swift */,
+				80055C87E45D6FE89211599E /* PrimoPassoApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		E49F555CB006934DA42B578F /* PrimoPassoTests */ = {
+			isa = PBXGroup;
+			children = (
+				23C5DE8B35988788E44B7F3F /* PrimoPassoTests.swift */,
+			);
+			path = PrimoPassoTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CD3EEE4C56FCA2E564CDC88F /* PrimoPassoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ADB6C9280E2BF35E9DAB883C /* Build configuration list for PBXNativeTarget "PrimoPassoTests" */;
+			buildPhases = (
+				ADA5141DC37ABA860F68A5ED /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				02CC0E547A91B9A4A7259FC6 /* PBXTargetDependency */,
+			);
+			name = PrimoPassoTests;
+			packageProductDependencies = (
+			);
+			productName = PrimoPassoTests;
+			productReference = C11399FC55C3EB28FB0B62CE /* PrimoPassoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		ECD86F83B0849C2FBC17013B /* PrimoPasso */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A5D9E16C10A83E65A0461FDE /* Build configuration list for PBXNativeTarget "PrimoPasso" */;
+			buildPhases = (
+				B2BBD467738966A9178F75E2 /* Sources */,
+				3686D9FADE9A8C6F10DAA007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PrimoPasso;
+			packageProductDependencies = (
+			);
+			productName = PrimoPasso;
+			productReference = D70ACE9AF86466F7418CC474 /* PrimoPasso.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E4BF4CEE006F0876FCFBEF7B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = F666CC028C3D0BD96189AFFA /* Build configuration list for PBXProject "PrimoPasso" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9327046A2FBEF0DFDA9F41CE;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 40FBCBC7FF8167C739839119 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				ECD86F83B0849C2FBC17013B /* PrimoPasso */,
+				CD3EEE4C56FCA2E564CDC88F /* PrimoPassoTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3686D9FADE9A8C6F10DAA007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9CD04004819FE4B034D28F0 /* Localizable.xcstrings in Resources */,
+				0EF885B9AB96A2EED5DBEF2F /* content-en.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		ADA5141DC37ABA860F68A5ED /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				42B4A64F4DF1B28504647361 /* PrimoPassoTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2BBD467738966A9178F75E2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CFAF85D36DF4E1F416644016 /* ContentModels.swift in Sources */,
+				910CAD2A7217819C5D721168 /* ContentRepository.swift in Sources */,
+				F0ACBFB526468EEB48A6BD47 /* DemoSession.swift in Sources */,
+				DD9AA31341F74E6DC2D70C51 /* JourneyEngine.swift in Sources */,
+				940294FF5818AB4B1B8C342E /* MainTabView.swift in Sources */,
+				96BD29C83ABA3E7D114D1ED7 /* PhraseCardBuilder.swift in Sources */,
+				EE28BAEDBD75F6746867521F /* PrimoPassoApp.swift in Sources */,
+				7E21D392390F970391B3AAA1 /* ProgressStore.swift in Sources */,
+				14554836214CF87270D4D459 /* RomeTime.swift in Sources */,
+				D1E14DBBF1DE6F9A443826A9 /* RootView.swift in Sources */,
+				251E90E696E8137998CD4969 /* StoryView.swift in Sources */,
+				E604F9C10017BB0B15D5F8B0 /* Theme.swift in Sources */,
+				99BB1AB9149798E78C771395 /* UserStateModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		02CC0E547A91B9A4A7259FC6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ECD86F83B0849C2FBC17013B /* PrimoPasso */;
+			targetProxy = 2B09E8E54D1D85A054C6E15E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3703AA7A94FBB6C844D906D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_ASSET_PATHS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Primo Passo";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.primopasso.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		726D49DD0335562573545E95 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		91E5CB2F501CB84C848BEFBD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.primopasso.app.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PrimoPasso.app/PrimoPasso";
+			};
+			name = Debug;
+		};
+		A79FDB5E954B6353C36CF87B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.primopasso.app.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PrimoPasso.app/PrimoPasso";
+			};
+			name = Release;
+		};
+		C38B1895249C541FAA787E6B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_ASSET_PATHS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Primo Passo";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.primopasso.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E9393181AE1C6148C7089CC1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A5D9E16C10A83E65A0461FDE /* Build configuration list for PBXNativeTarget "PrimoPasso" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3703AA7A94FBB6C844D906D2 /* Debug */,
+				C38B1895249C541FAA787E6B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ADB6C9280E2BF35E9DAB883C /* Build configuration list for PBXNativeTarget "PrimoPassoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				91E5CB2F501CB84C848BEFBD /* Debug */,
+				A79FDB5E954B6353C36CF87B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F666CC028C3D0BD96189AFFA /* Build configuration list for PBXProject "PrimoPasso" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E9393181AE1C6148C7089CC1 /* Debug */,
+				726D49DD0335562573545E95 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E4BF4CEE006F0876FCFBEF7B /* Project object */;
+}

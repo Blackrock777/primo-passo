@@ -1,0 +1,85 @@
+import SwiftUI
+import UIKit
+
+/// "Arrival notebook" palette: warm paper, deep-blue ink, restrained green and terracotta.
+/// Every colour has a dark-mode pair; status is never shown by colour alone.
+extension Color {
+    static let paper = Color(light: 0xF7F1E6, dark: 0x16181E)
+    static let card = Color(light: 0xFFFCF6, dark: 0x22252E)
+    static let ink = Color(light: 0x1B2A4A, dark: 0xE4E9F5)
+    static let inkSecondary = Color(light: 0x4A5876, dark: 0xA9B3C9)
+    static let sage = Color(light: 0x2F6B4C, dark: 0x86C9A2)
+    static let terracotta = Color(light: 0xA84B28, dark: 0xEE9A78)
+
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+struct NotebookCard<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ink.opacity(0.12)))
+    }
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+    var tint: Color = .ink
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, 16)
+            .foregroundStyle(Color.paper)
+            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .padding(.horizontal, 16)
+            .foregroundStyle(Color.ink)
+            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ink.opacity(0.3)))
+    }
+}
+
+struct StatusBadge: View {
+    let status: TaskStatus
+    var body: some View {
+        Label(status.label, systemImage: status.symbol)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .foregroundStyle(Color.ink)
+            .background(Color.ink.opacity(0.08), in: Capsule())
+            .accessibilityLabel("Status: \(status.label)")
+    }
+}
+
+struct DemoLabel: View {
+    var body: some View {
+        Label("Demo · fictional sample student", systemImage: "theatermasks")
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .foregroundStyle(Color.terracotta)
+            .background(Color.terracotta.opacity(0.12), in: Capsule())
+            .accessibilityLabel("Demo mode with a fictional sample student. Nothing here changes your own journey.")
+    }
+}

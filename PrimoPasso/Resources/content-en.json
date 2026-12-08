@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "2026.12.08-pilot",
+  "locale": "en",
+  "researchDate": "2026-12-08",
+  "sources": [
+    {
+      "id": "ade-tin-foreign",
+      "title": "Tax identification number for foreign citizens",
+      "issuer": "Agenzia delle Entrate (Italian Revenue Agency)",
+      "url": "https://www.agenziaentrate.gov.it/portale/web/english/nse/individuals/tax-identification-number-for-foreign-citizens",
+      "scope": "Italy — national",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "Lists consular, immigration-office and Italian-office routes. Availability depends on the situation."
+    },
+    {
+      "id": "polito-fiscal-code",
+      "title": "Fiscal code — practical information for international students",
+      "issuer": "Politecnico di Torino",
+      "url": "https://www.polito.it/en/education/international-students/practical-information/fiscal-code",
+      "scope": "Politecnico di Torino students only",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "Opening times on the page are not used as authoritative hours. Follow your appointment confirmation."
+    },
+    {
+      "id": "polizia-permit",
+      "title": "Residence permit information (Polizia di Stato, article 225)",
+      "issuer": "Polizia di Stato",
+      "url": "https://www.poliziadistato.it/articolo/225",
+      "scope": "Italy — national",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": null
+    },
+    {
+      "id": "polito-permits",
+      "title": "Residence permits and stay requirements",
+      "issuer": "Politecnico di Torino",
+      "url": "https://www.polito.it/en/education/international-students/practical-information/residence-permits-and-stay-requirements",
+      "scope": "Politecnico di Torino students only",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "Lists a tax-code copy \"if available\" for first issuance."
+    },
+    {
+      "id": "asl-to-voluntary",
+      "title": "Voluntary registration with the national health service",
+      "issuer": "ASL Città di Torino",
+      "url": "https://www.aslcittaditorino.it/cittadini-che-richiedono-liscrizione-volontaria-al-servizio-sanitario-nazionale/",
+      "scope": "Turin — ASL Città di Torino",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": null
+    },
+    {
+      "id": "asl-to-form",
+      "title": "Voluntary registration form (Allegato 1)",
+      "issuer": "ASL Città di Torino",
+      "url": "https://www.aslcittaditorino.it/wp-content/uploads/2024/04/allegato-1-Modulo-Iscrizione-volontaria.pdf",
+      "scope": "Turin — ASL Città di Torino",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "The €700 student/religious category amount needs confirmation for each person's circumstances."
+    },
+    {
+      "id": "polito-accommodation",
+      "title": "Accommodation — practical information",
+      "issuer": "Politecnico di Torino",
+      "url": "https://www.polito.it/en/education/international-students/practical-information/accommodation",
+      "scope": "Politecnico di Torino students; Turin",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "Directory of resources. Listing does not mean a place is guaranteed safe or available."
+    },
+    {
+      "id": "pisa-constitution",
+      "title": "PISA — constitution (Atto costitutivo)",
+      "issuer": "Hosted by Politecnico di Torino",
+      "url": "https://www.polito.it/sites/default/files/2022-10/PISA_Atto%20costitutivo.pdf",
+      "scope": "Politecnico di Torino student association",
+      "researchDate": "2026-12-08",
+      "editorialStatus": "reviewed",
+      "note": "Establishes the association's identity and purpose only. It is not a partnership with this app or a current contact channel."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "tax-code",
+      "title": "Request your first Italian tax code (codice fiscale)",
+      "shortTitle": "Request your first tax code",
+      "summary": "An official tax code is assigned by the competent authority. This app never generates one.",
+      "symbol": "number.square",
+      "kind": "officialProcedure",
+      "prerequisites": [],
+      "parallelWith": ["permit-prepare", "health-cover"],
+      "whyItMatters": "Many everyday steps in Italy ask for a codice fiscale (tax code). It must be officially assigned. A code calculated by a website or app is not an official assignment.",
+      "whatToBring": [
+        { "id": "tc-form", "title": "Completed application form", "detail": "The form listed on the PoliTO fiscal-code page.", "ifMissing": "Open the PoliTO fiscal-code page from Sources, fill in the form, or ask the international desk to help you complete it.", "optional": null, "poliToOnly": true },
+        { "id": "tc-passport", "title": "Passport or national ID", "detail": "The original document.", "ifMissing": "You cannot replace this yourself. Ask the university desk or your consulate what to do.", "optional": null, "poliToOnly": null },
+        { "id": "tc-passport-copy", "title": "Copy of passport or national ID", "detail": null, "ifMissing": "Make a copy at a print shop or university library before your appointment.", "optional": null, "poliToOnly": null },
+        { "id": "tc-visa", "title": "Visa (non-EU citizens)", "detail": "The visa in your passport.", "ifMissing": "Ask the university immigration desk which route applies to you before your visit.", "optional": null, "poliToOnly": null },
+        { "id": "tc-visa-copy", "title": "Copy of visa (non-EU citizens)", "detail": null, "ifMissing": "Make a copy of the visa page together with your passport copy.", "optional": null, "poliToOnly": null }
+      ],
+      "whatToDo": [
+        { "text": "If you already have an officially assigned tax code, use it. Do not request a duplicate.", "poliToOnly": null },
+        { "text": "PoliTO students: use the university's appointment-based campus service. Check the time on your appointment confirmation rather than relying on this app.", "poliToOnly": true },
+        { "text": "The Revenue Agency lists consular, immigration-office and Italian-office routes. Which one applies depends on your situation.", "poliToOnly": null },
+        { "text": "First applicants at a Revenue Agency office must book an in-person appointment.", "poliToOnly": null },
+        { "text": "Non-EU citizens need to show their right to stay, even temporarily. A passport with the required visa is among the accepted documents.", "poliToOnly": null }
+      ],
+      "whatToSay": "Show your situation card. It explains that this is your first tax-code request and what you currently have.",
+      "whatHappensNext": "If a code is assigned, keep the document that shows it with your permit papers. If something is missing, ask staff to write down the missing document or next step.",
+      "costNote": null,
+      "sourceIDs": ["ade-tin-foreign", "polito-fiscal-code"],
+      "resourceIDs": ["polito-international", "pisa"]
+    },
+    {
+      "id": "permit-prepare",
+      "title": "Prepare your residence-permit kit (permesso di soggiorno)",
+      "shortTitle": "Prepare your permit kit",
+      "summary": "Gather the copies, stamp and evidence for a first permit application. This does not wait for a tax code.",
+      "symbol": "folder",
+      "kind": "preparation",
+      "prerequisites": [],
+      "parallelWith": ["tax-code", "health-cover"],
+      "whyItMatters": "For this route, the source wording is that you apply within eight working days of arrival in Italy. That is about applying, not receiving the permit or attending fingerprinting. PoliTO lists a tax-code copy only \"if available\", so you can prepare now.",
+      "whatToBring": [
+        { "id": "pk-postal-kit", "title": "Postal application kit", "detail": "The kit used to apply by post.", "ifMissing": "Ask the university desk or a Patronato where to collect the kit and how to fill it in.", "optional": null, "poliToOnly": null },
+        { "id": "pk-passport-copies", "title": "Copies of passport, visa and entry stamp", "detail": null, "ifMissing": "Copy the passport pages, the visa and the entry stamp. Keep the originals for your visits.", "optional": null, "poliToOnly": null },
+        { "id": "pk-taxcode-copy", "title": "Tax-code copy (if available)", "detail": "Listed by PoliTO as \"if available\".", "ifMissing": "Not required to start preparing. Add it if your tax code is assigned before you submit.", "optional": true, "poliToOnly": null },
+        { "id": "pk-enrolment", "title": "Admission and enrolment evidence", "detail": null, "ifMissing": "Download or request your admission and enrolment evidence from the university.", "optional": null, "poliToOnly": true },
+        { "id": "pk-stamp", "title": "€16 revenue stamp (marca da bollo)", "detail": null, "ifMissing": "Revenue stamps are sold at authorised tobacconists (tabacchi). Ask the desk if unsure.", "optional": null, "poliToOnly": null },
+        { "id": "pk-financial", "title": "Financial evidence", "detail": null, "ifMissing": "Ask the university desk which financial evidence is accepted for your situation.", "optional": null, "poliToOnly": null },
+        { "id": "pk-health", "title": "Health-cover evidence (insurance receipt)", "detail": "See the health-cover task.", "ifMissing": "Open the health-cover task and ask the desk which cover applies to you.", "optional": null, "poliToOnly": null }
+      ],
+      "whatToDo": [
+        { "text": "Ask the university desk or a Patronato to help you check and fill in the kit.", "poliToOnly": null },
+        { "text": "Make the required copies. Keep the originals for your visits.", "poliToOnly": null },
+        { "text": "Put everything in one folder so it is ready for the post office.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"I am preparing my first residence-permit application. Could you check whether my kit is complete?\"",
+      "whatHappensNext": "When the kit is ready, hand it in at a participating Sportello Amico post office.",
+      "costNote": "Source-based cost example for this route: €70.46 + €30 + €16 = €116.46. This excludes photos, copies, insurance and any other applicable costs. Your costs may differ.",
+      "sourceIDs": ["polizia-permit", "polito-permits"],
+      "resourceIDs": ["polito-international", "patronato"]
+    },
+    {
+      "id": "permit-submit",
+      "title": "Submit the kit at a Sportello Amico post office",
+      "shortTitle": "Submit your permit kit",
+      "summary": "Hand in the completed kit and keep every receipt.",
+      "symbol": "envelope",
+      "kind": "officialProcedure",
+      "prerequisites": ["permit-prepare"],
+      "parallelWith": ["tax-code"],
+      "whyItMatters": "Submitting starts the official process. Submitted does not mean issued.",
+      "whatToBring": [
+        { "id": "ps-kit", "title": "Your completed permit kit", "detail": null, "ifMissing": "Finish the permit-kit checklist first.", "optional": null, "poliToOnly": null },
+        { "id": "ps-originals", "title": "Original passport", "detail": null, "ifMissing": "Bring the original. Ask the desk if you cannot.", "optional": null, "poliToOnly": null }
+      ],
+      "whatToDo": [
+        { "text": "Go to a participating Sportello Amico post office and hand in the completed kit.", "poliToOnly": null },
+        { "text": "Keep the receipt. It contains the information you will need later.", "poliToOnly": null },
+        { "text": "Keep the Questura appointment information you are given and record the date in this app yourself.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"I would like to submit my first residence-permit application kit.\"",
+      "whatHappensNext": "Your status becomes \"submitted\", not issued. Next, attend the Questura appointment for fingerprinting.",
+      "costNote": null,
+      "sourceIDs": ["polizia-permit", "polito-permits"],
+      "resourceIDs": ["polito-international"]
+    },
+    {
+      "id": "questura-fingerprinting",
+      "title": "Attend the Questura appointment (fingerprinting)",
+      "shortTitle": "Attend fingerprinting",
+      "summary": "Go to the appointment shown on your paperwork and follow the collection instructions.",
+      "symbol": "hand.point.up.left",
+      "kind": "officialProcedure",
+      "prerequisites": ["permit-submit"],
+      "parallelWith": [],
+      "whyItMatters": "Fingerprinting is part of the permit process. This app cannot book or check your appointment.",
+      "whatToBring": [
+        { "id": "qf-receipt", "title": "Post-office receipt", "detail": null, "ifMissing": "Ask the university desk what to do if you have lost the receipt.", "optional": null, "poliToOnly": null },
+        { "id": "qf-originals", "title": "Original documents", "detail": "Passport and any originals named in your appointment information.", "ifMissing": "Check your appointment information or ask the desk.", "optional": null, "poliToOnly": null }
+      ],
+      "whatToDo": [
+        { "text": "Attend on the date and time in your official appointment information.", "poliToOnly": null },
+        { "text": "Follow the collection instructions you are given.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"I have an appointment for fingerprinting for my first residence permit.\"",
+      "whatHappensNext": "You wait for the permit to be ready and collect it as instructed. This app cannot check permit status offline.",
+      "costNote": null,
+      "sourceIDs": ["polizia-permit", "polito-permits"],
+      "resourceIDs": ["polito-international"]
+    },
+    {
+      "id": "health-cover",
+      "title": "Prepare health-cover evidence",
+      "shortTitle": "Prepare health cover",
+      "summary": "Health-cover evidence is part of the permit kit, so start early.",
+      "symbol": "cross.case",
+      "kind": "preparation",
+      "prerequisites": [],
+      "parallelWith": ["tax-code", "permit-prepare"],
+      "whyItMatters": "Your permit kit includes health-cover evidence. Coverage dates and registration or payment progress are different things — track them separately.",
+      "whatToBring": [
+        { "id": "hc-evidence", "title": "Health-cover evidence", "detail": "For example an insurance receipt or registration document.", "ifMissing": "Ask the university desk which health cover applies to you.", "optional": null, "poliToOnly": null }
+      ],
+      "whatToDo": [
+        { "text": "Ask the university desk which health cover applies to your situation.", "poliToOnly": null },
+        { "text": "In Turin, ASL Città di Torino describes voluntary registration with the national health service: it takes effect on registration, ends on 31 December, cannot be divided and is not retroactive.", "poliToOnly": null },
+        { "text": "Its form lists €700 for the student/religious category. Eligibility, other income and family circumstances need confirmation.", "poliToOnly": null },
+        { "text": "Paying is not the same as being registered. Check the date your cover actually starts.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"Which health cover applies to me as a newly arrived international student?\"",
+      "whatHappensNext": "Add the evidence to your permit kit. Note when your cover starts and ends.",
+      "costNote": null,
+      "sourceIDs": ["asl-to-voluntary", "asl-to-form", "polito-permits"],
+      "resourceIDs": ["polito-international"]
+    },
+    {
+      "id": "housing",
+      "title": "Find stable housing",
+      "shortTitle": "Look at housing support",
+      "summary": "University-listed resources. Listings are not guaranteed safe or available.",
+      "symbol": "house",
+      "kind": "support",
+      "prerequisites": [],
+      "parallelWith": [],
+      "whyItMatters": "A stable address makes later steps easier. Use official or university-listed resources first.",
+      "whatToBring": [],
+      "whatToDo": [
+        { "text": "Start with the resources listed by the university. A listing is not a guarantee.", "poliToOnly": null },
+        { "text": "Never pay a deposit for a room you have not verified.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"I am a newly arrived student looking for accommodation. Which services can help me?\"",
+      "whatHappensNext": "Record your address status in My Journey when it changes.",
+      "costNote": null,
+      "sourceIDs": ["polito-accommodation"],
+      "resourceIDs": ["polito-accommodation-desk", "edisu", "collegio-einaudi", "study-in-torino"]
+    },
+    {
+      "id": "community",
+      "title": "Find your people",
+      "shortTitle": "Find your people",
+      "summary": "Student associations and university services can help you understand the next step.",
+      "symbol": "person.3",
+      "kind": "support",
+      "prerequisites": [],
+      "parallelWith": [],
+      "whyItMatters": "You do not have to work everything out alone. People who have done these steps can explain them.",
+      "whatToBring": [],
+      "whatToDo": [
+        { "text": "Save a question to ask, so it is ready when you meet someone.", "poliToOnly": null },
+        { "text": "Check each group's current contact details on its official source.", "poliToOnly": null }
+      ],
+      "whatToSay": "\"I just arrived. Could you tell me what helped you with your first steps?\"",
+      "whatHappensNext": "Keep the answers with your notes in Help.",
+      "costNote": null,
+      "sourceIDs": ["pisa-constitution", "polito-permits"],
+      "resourceIDs": ["pisa", "polito-international"]
+    }
+  ],
+  "resources": [
+    {
+      "id": "pisa",
+      "name": "PISA — Politecnico's Indian Students Association in Torino",
+      "kind": "community",
+      "summary": "A student association. Its constitution, hosted by PoliTO, describes community, academic, administrative and integration support.",
+      "offers": ["Community", "Academic support", "Administrative support", "Integration support"],
+      "provenance": "studentAssociation",
+      "contactVerification": "toBeConfirmed",
+      "contactNote": "Current contact channel to be confirmed. This app does not include an invite link and is not a partner of PISA.",
+      "sourceIDs": ["pisa-constitution"],
+      "poliToOnly": true,
+      "suggestedQuestions": [
+        "How did you request your first tax code?",
+        "Who helped you check your permit kit?",
+        "Where do students meet in the first weeks?"
+      ]
+    },
+    {
+      "id": "polito-international",
+      "name": "PoliTO international student support (residence permits)",
+      "kind": "immigrationHelp",
+      "summary": "The university's residence-permit page describes how it supports students preparing a first permit application.",
+      "offers": ["Permit-kit guidance", "Document checks"],
+      "provenance": "official",
+      "contactVerification": "viaOfficialPage",
+      "contactNote": "Check the official page for current contact and booking details.",
+      "sourceIDs": ["polito-permits"],
+      "poliToOnly": true,
+      "suggestedQuestions": [
+        "Is my permit kit complete?",
+        "Which financial evidence is accepted for my situation?",
+        "Which health cover applies to me?"
+      ]
+    },
+    {
+      "id": "patronato",
+      "name": "Patronato offices",
+      "kind": "immigrationHelp",
+      "summary": "Patronato offices are named as a source of help preparing the permit kit.",
+      "offers": ["Help filling in the kit"],
+      "provenance": "institutionListed",
+      "contactVerification": "toBeConfirmed",
+      "contactNote": "This app does not list specific offices. Ask the university desk which one to use.",
+      "sourceIDs": ["polito-permits"],
+      "poliToOnly": false,
+      "suggestedQuestions": ["Can you help me check my permit kit?"]
+    },
+    {
+      "id": "polito-accommodation-desk",
+      "name": "PoliTO Accommodation Desk",
+      "kind": "housing",
+      "summary": "The university's own accommodation service for its students.",
+      "offers": ["Housing guidance"],
+      "provenance": "official",
+      "contactVerification": "viaOfficialPage",
+      "contactNote": "Check the official page for current contact details.",
+      "sourceIDs": ["polito-accommodation"],
+      "poliToOnly": true,
+      "suggestedQuestions": ["Which housing options should a new student look at first?"]
+    },
+    {
+      "id": "edisu",
+      "name": "EDISU Piemonte",
+      "kind": "housing",
+      "summary": "Regional body for the right to study, listed in the university's accommodation directory.",
+      "offers": ["Student residences", "Right-to-study services"],
+      "provenance": "institutionListed",
+      "contactVerification": "viaOfficialPage",
+      "contactNote": "Listed by the university. Check eligibility and availability on its official channels.",
+      "sourceIDs": ["polito-accommodation"],
+      "poliToOnly": false,
+      "suggestedQuestions": ["Which student residences could I apply for?"]
+    },
+    {
+      "id": "collegio-einaudi",
+      "name": "Collegio Einaudi",
+      "kind": "housing",
+      "summary": "Student residences in Turin, listed in the university's accommodation directory.",
+      "offers": ["Student residences"],
+      "provenance": "institutionListed",
+      "contactVerification": "viaOfficialPage",
+      "contactNote": "Listed by the university. Check eligibility and availability on its official channels.",
+      "sourceIDs": ["polito-accommodation"],
+      "poliToOnly": false,
+      "suggestedQuestions": ["How does admission to the residences work?"]
+    },
+    {
+      "id": "study-in-torino",
+      "name": "Study in Torino",
+      "kind": "housing",
+      "summary": "A Turin portal for international students, listed in the university's accommodation directory.",
+      "offers": ["Living in Turin information"],
+      "provenance": "institutionListed",
+      "contactVerification": "viaOfficialPage",
+      "contactNote": "Listed by the university. Check current information on its official channels.",
+      "sourceIDs": ["polito-accommodation"],
+      "poliToOnly": false,
+      "suggestedQuestions": ["Where can I find reliable housing information?"]
+    }
+  ],
+  "helpTopics": [
+    { "id": "first-tax-code", "title": "My first tax code", "summary": "How a first codice fiscale is requested and what to bring.", "keywords": ["tax", "code", "codice", "fiscale", "first", "agenzia", "entrate"], "taskIDs": ["tax-code"], "resourceIDs": ["polito-international"] },
+    { "id": "permit-kit", "title": "Residence-permit kit", "summary": "Preparing the documents for a first permit application.", "keywords": ["permit", "permesso", "soggiorno", "kit", "post", "posta", "stamp", "bollo"], "taskIDs": ["permit-prepare", "permit-submit"], "resourceIDs": ["polito-international", "patronato"] },
+    { "id": "fingerprinting", "title": "Questura and fingerprinting", "summary": "What happens after the post office.", "keywords": ["questura", "fingerprint", "appointment", "collect"], "taskIDs": ["questura-fingerprinting"], "resourceIDs": ["polito-international"] },
+    { "id": "health", "title": "Health cover", "summary": "Health-cover evidence and voluntary registration in Turin.", "keywords": ["health", "insurance", "asl", "ssn", "doctor"], "taskIDs": ["health-cover"], "resourceIDs": ["polito-international"] },
+    { "id": "housing", "title": "Housing", "summary": "University-listed housing resources.", "keywords": ["house", "housing", "room", "accommodation", "rent", "edisu"], "taskIDs": ["housing"], "resourceIDs": ["polito-accommodation-desk", "edisu", "collegio-einaudi", "study-in-torino"] },
+    { "id": "community", "title": "Finding people", "summary": "Student associations and university support.", "keywords": ["community", "friends", "pisa", "association", "help", "indian"], "taskIDs": ["community"], "resourceIDs": ["pisa", "polito-international"] },
+    { "id": "missing-document", "title": "I am missing a document", "summary": "Turn a missing item into a preparation or help step.", "keywords": ["missing", "lost", "don't have", "document", "copy"], "taskIDs": ["tax-code", "permit-prepare"], "resourceIDs": ["polito-international", "patronato"] }
+  ],
+  "scopeMessages": [
+    { "reason": "euEEASwiss", "title": "This guide is written for non-EU students", "body": "EU, EEA and Swiss citizens usually follow different steps. The permit checklist here does not apply to you by default.", "suggestions": ["Ask your university's international office which registration steps apply to you.", "Tax-code and housing guidance may still be useful — browse them in My Journey."] },
+    { "reason": "shortStay", "title": "Short stays follow different rules", "body": "This guide covers stays longer than 90 days. For shorter stays, the first-application permit route shown here may not apply.", "suggestions": ["Ask your host university's international office which steps apply to a short stay."] },
+    { "reason": "existingItalianPermit", "title": "You already have an Italian permit", "body": "This guide covers a first application. Renewals and conversions follow different steps.", "suggestions": ["Ask the university immigration desk or a Patronato about renewal or conversion."] },
+    { "reason": "euMobility", "title": "Mobility from another EU country", "body": "If you hold a permit from another EU country, different mobility rules may apply. This guide does not cover them yet.", "suggestions": ["Ask your host university's international office which procedure applies to your mobility programme."] },
+    { "reason": "otherCity", "title": "This guide is written for Turin", "body": "Offices, forms and local services differ between cities. The Turin-specific steps here may not apply to you.", "suggestions": ["Ask your university's international office for the local procedure.", "The national tax-code source is still listed in Sources."] },
+    { "reason": "unsureSituation", "title": "Let's find the right guidance first", "body": "We do not want to guess your situation. Your university's international office can tell you which procedure applies.", "suggestions": ["Bring your passport, visa and admission letter when you ask.", "You can come back and update your answers at any time."] }
+  ],
+  "phrases": {
+    "newlyArrived": "I am a newly arrived international student.",
+    "firstTaxCode": "I would like to request my first Italian tax code.",
+    "permitNotIssued": "My residence permit has not yet been issued.",
+    "permitSubmittedNotIssued": "I have submitted my residence-permit application. My residence permit has not yet been issued.",
+    "documentsIntro": "These are the documents I currently have:",
+    "closingQuestion": "Could you tell me which procedure applies to my situation?",
+    "writeDownRequest": "Could you write down the missing document or next step?",
+    "documents": [
+      { "id": "passport", "label": "my passport" },
+      { "id": "visa", "label": "my study visa" },
+      { "id": "admission", "label": "my university admission letter" },
+      { "id": "enrolment", "label": "my enrolment evidence" },
+      { "id": "permit-receipt", "label": "my permit-application receipt" }
+    ]
+  },
+  "story": {
+    "momentParagraphs": [
+      "In Turin, I tried to request my first Italian tax code.",
+      "When the office asked for my residence permit, I struggled to explain that this was my first tax-code application.",
+      "I also had trouble finding a community that could help. I did not know about PISA, Politecnico's Indian Students Association in Torino.",
+      "Primo Passo helps the next student explain their situation, prepare, and find people."
+    ],
+    "demoStudentName": "Sam",
+    "demoStudentDescription": "Sam is a fictional sample student who has just arrived in Turin to study at PoliTO. Sam needs a first tax code and does not have a residence permit yet.",
+    "demoChecklistTaskID": "tax-code",
+    "demoAppointmentTitle": "Tax-code appointment (sample)",
+    "demoAppointmentPlace": "PoliTO campus service — sample only",
+    "reflectionTitle": "Your next step is clearer.",
+    "reflectionBody": "You do not have to work it out alone."
+  }
+}
