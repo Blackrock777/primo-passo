@@ -181,3 +181,13 @@ Risks to keep in mind:
 **Your decisions:** do you like the icon? Should "Continue" stay light-coloured in dark mode?
 
 **Next:** Stage 5b: real iPhone checks (VoiceOver, airplane mode, Apple Intelligence), your own wording in the scenes, human source review, then packaging.
+
+## 11. Stage 5 check-in and Codex prompt (2026-12-08)
+- Verified: master is in sync with origin (commit 4aa7cdb); the repo is **public**.
+- Wrote `docs/CODEX-PROMPT-STAGE5.md` with Claude's open questions for Codex:
+  - facts about Kapil (the counter moment, the decoded words, voice);
+  - icon and dark-mode taste;
+  - **the .swiftpm App Playground submission format (biggest risk)**;
+  - FoundationModels during judging; concurrency in WorryRouter and SpeechService;
+  - accessibility, iPad and sheets; the fee mismatch; ideas and cuts.
+- Next: paste Codex's answer back to Claude, then plan Stage 5b (the .swiftpm migration plus fixes).
