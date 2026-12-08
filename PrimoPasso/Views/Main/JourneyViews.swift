@@ -68,7 +68,7 @@ struct TaskDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(task.title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text(task.title).font(.title2).bold().accessibilityAddTraits(.isHeader)
                 Text(task.summary).foregroundStyle(Color.inkSecondary)
                 if model.taskAccess == .reference {
                     Label("Reference only — not tracked for your situation.", systemImage: "book.closed")
@@ -92,8 +92,8 @@ struct TaskDetailView: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(20)
-            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .padding(Theme.Spacing.page)
+            .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
         }
         .background(Color.paper.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
@@ -178,7 +178,7 @@ struct TaskSupportView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let content = model.content, let task = content.task(taskID) {
-                    Text("Who can help with: \(task.shortTitle)").font(.title2.weight(.bold))
+                    Text("Who can help with: \(task.shortTitle)").font(.title2).bold()
                     let resources = content.resources(task.resourceIDs, for: model.personal.profile)
                     if resources.isEmpty {
                         Text("Ask your university's international office. University-specific services appear when your institution is set.")
@@ -197,8 +197,8 @@ struct TaskSupportView: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(20)
-            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .padding(Theme.Spacing.page)
+            .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
         }
         .background(Color.paper.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)

@@ -19,8 +19,8 @@ struct StoryView: View {
                             .id(session.chapter)
                     }
                     .foregroundStyle(Color.ink)
-                    .padding(20)
-                    .frame(maxWidth: 720)
+                    .padding(Theme.Spacing.page)
+                    .frame(maxWidth: Theme.readableWidth)
                     .frame(maxWidth: .infinity)
                 }
                 .onChange(of: session.chapter) {
@@ -29,14 +29,15 @@ struct StoryView: View {
                 }
             }
             .background(Color.paper.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom) { footer }
+            // Functional layer: floating glass controls that join the scroll edge effect.
+            .safeAreaBar(edge: .bottom) { footer }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Close") { model.returnToLaunch() }
+                    Button(role: .close) { model.returnToLaunch() }
+                        .accessibilityLabel("Close the story")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Reset demo", systemImage: "arrow.counterclockwise") { confirmReset = true }
-                        .labelStyle(.titleAndIcon)
                 }
             }
             .confirmationDialog("Reset the demo?", isPresented: $confirmReset, titleVisibility: .visible) {
@@ -48,7 +49,7 @@ struct StoryView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             DemoLabel()
             ProgressView(value: Double(session.chapter.rawValue + 1), total: Double(DemoSession.Chapter.allCases.count))
                 .tint(.sage)
@@ -57,7 +58,8 @@ struct StoryView: View {
                 .font(.footnote).foregroundStyle(Color.inkSecondary)
                 .accessibilityHidden(true)
             Text(session.chapter.title)
-                .font(.title.weight(.bold))
+                .font(.title)
+                .bold()
                 .accessibilityLabel("Chapter \(session.chapter.rawValue + 1) of \(DemoSession.Chapter.allCases.count): \(session.chapter.title)")
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
@@ -77,31 +79,47 @@ struct StoryView: View {
 
     private var footer: some View {
         let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            if session.chapter != .moment {
-                Button { move { session.back() } } label: { Label("Back", systemImage: "chevron.left") }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 160)
-            }
-            if session.chapter != .reflection {
-                Button { move { session.advance() } } label: {
-                    Label(session.chapter == .moment ? "Begin" : "Continue", systemImage: "chevron.right")
+            ? AnyLayout(VStackLayout(spacing: Theme.Spacing.small))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.medium))
+        // One container so the glass buttons render together; spacing below the
+        // layout gap keeps them as separate shapes at rest.
+        return GlassEffectContainer(spacing: Theme.Spacing.small) {
+            layout {
+                if session.chapter != .moment {
+                    Button { move { session.back() } } label: {
+                        Label("Back", systemImage: "chevron.left")
+                            .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 120, minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .foregroundStyle(Color.ink)
                 }
-                .buttonStyle(PrimaryButtonStyle())
-            } else {
-                Button { model.startJourney() } label: {
-                    Label("Start my journey", systemImage: "figure.walk")
+                if session.chapter != .reflection {
+                    Button { move { session.advance() } } label: {
+                        Label(session.chapter == .moment ? "Begin" : "Continue", systemImage: "chevron.right")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(Color.paper)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(.ink)
+                } else {
+                    Button { model.startJourney() } label: {
+                        Label("Start my journey", systemImage: "figure.walk")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(Color.paper)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(.sage)
                 }
-                .buttonStyle(PrimaryButtonStyle(tint: .sage))
             }
         }
+        .font(.headline)
+        .controlSize(.large)
         // Bars stay usable at the largest sizes; the content above scales fully.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(maxWidth: 720)
-        .padding(.horizontal, 20).padding(.vertical, 10)
+        .frame(maxWidth: Theme.readableWidth)
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.bottom, Theme.Spacing.small)
         .frame(maxWidth: .infinity)
-        .background(.bar)
     }
 
     private func move(_ action: () -> Void) {
@@ -182,11 +200,14 @@ struct DecodeChip: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(14)
+            .padding(Theme.Spacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(decoded ? Color.sage : Color.ink.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: decoded ? [] : [5, 4])))
+            .background(Color.card, in: .rect(cornerRadius: Theme.Radius.control))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control)
+                    .strokeBorder(decoded ? Color.sage : Color.ink.opacity(0.25),
+                                  style: StrokeStyle(lineWidth: 1.5, dash: decoded ? [] : [5, 4]))
+            }
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: decoded)
@@ -330,7 +351,7 @@ private struct ReflectionChapter: View {
             SpeechBubble(speaker: "Office staff", text: story.bookendStaffLine)
             Text(story.bookendNote).font(.footnote).foregroundStyle(Color.inkSecondary)
             NotebookCard {
-                Text(story.reflectionTitle).font(.title2.weight(.bold))
+                Text(story.reflectionTitle).font(.title2).bold()
                 Text(story.reflectionBody).font(.title3)
             }
             outcome("Sam can explain the situation", "text.bubble",

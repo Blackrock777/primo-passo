@@ -51,7 +51,11 @@ struct AppointmentEditor: View {
             .navigationTitle(existing == nil ? "Record appointment" : "Edit appointment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil ? "Cancel" : "Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { if outcome == nil {
+                        Button("Cancel", role: .cancel) { dismiss() }
+                    } else {
+                        Button(role: .close) { dismiss() }
+                    } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         saving = true
@@ -64,6 +68,7 @@ struct AppointmentEditor: View {
                             saving = false
                         }
                     }
+                    .buttonStyle(.glassProminent)
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || saving || outcome != nil)
                 }
             }
@@ -117,7 +122,7 @@ struct AppointmentDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let a = model.personal.appointments.first(where: { $0.id == appointmentID }) {
                     NotebookCard {
-                        Text(a.title).font(.title2.weight(.bold))
+                        Text(a.title).font(.title2).bold()
                         if let d = a.date { Text("\(RomeTime.format(d, style: .complete)) · Italy time") }
                         if !a.place.isEmpty { Text(a.place).foregroundStyle(Color.inkSecondary) }
                         Text("Recorded by you. Primo Passo did not book this.").font(.footnote).foregroundStyle(Color.inkSecondary)
@@ -154,8 +159,8 @@ struct AppointmentDetailView: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(20)
-            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .padding(Theme.Spacing.page)
+            .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
         }
         .background(Color.paper.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
@@ -214,9 +219,9 @@ struct AfterVisitView: View {
             .navigationTitle("After the visit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(kind == nil || (kind == .note && detail.trimmingCharacters(in: .whitespaces).isEmpty))
+                    Button("Save") { save() }.buttonStyle(.glassProminent).disabled(kind == nil || (kind == .note && detail.trimmingCharacters(in: .whitespaces).isEmpty))
                 }
             }
             .sheet(isPresented: $addAppointment, onDismiss: { dismiss() }) { AppointmentEditor(existing: nil) }
@@ -320,12 +325,13 @@ struct ProfileFormView: View {
             .navigationTitle("Your situation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         profile.arrivalDay = knowsArrival ? RomeTime.calendarDay(for: arrival) : nil
                         if model.updateProfile(profile, answers: answers) { dismiss() }
                     }
+                    .buttonStyle(.glassProminent)
                     .disabled(!model.canWrite)
                 }
             }

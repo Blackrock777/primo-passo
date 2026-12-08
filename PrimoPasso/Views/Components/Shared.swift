@@ -61,7 +61,11 @@ struct LargeCardView: View {
                 .padding(28)
             }
             .background(Color.paper.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { speech.stop(); dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { speech.stop(); dismiss() }
+                }
+            }
             .onDisappear { speech.stop() }
         }
     }
@@ -204,7 +208,7 @@ struct GlossaryCardView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(term.term).font(.title2.weight(.bold))
+                    Text(term.term).font(.title2).bold()
                     Text(term.plain).font(.title3)
                     if let d = term.detail {
                         DisclosureGroup("More detail", isExpanded: $more) { Text(d).padding(.top, 4) }
@@ -214,10 +218,12 @@ struct GlossaryCardView: View {
                     ForEach(sources) { SourceRow(source: $0) }
                 }
                 .foregroundStyle(Color.ink)
-                .padding(24)
+                .padding(Theme.Spacing.large)
             }
-            .background(Color.paper.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // No page background: at the medium detent the system glass sheet shows through.
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -380,7 +386,7 @@ struct SourceRow: View {
             Text("\(source.issuer) · \(source.scope)").font(.caption)
             Text("Read \(source.researchDate) · \(source.editorialStatus.label)")
                 .font(.caption).foregroundStyle(Color.inkSecondary)
-            Text(source.url.absoluteString).font(.caption2).foregroundStyle(Color.inkSecondary).textSelection(.enabled)
+            Text(source.url.absoluteString).font(.caption).foregroundStyle(Color.inkSecondary).textSelection(.enabled)
             if let n = source.note { Text(n).font(.caption).foregroundStyle(Color.inkSecondary) }
         }
         .accessibilityElement(children: .combine)

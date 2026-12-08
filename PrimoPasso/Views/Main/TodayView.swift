@@ -82,8 +82,8 @@ struct TodayView: View {
                     Text("Your answers stay on this device.").font(.footnote).foregroundStyle(Color.inkSecondary)
                 }
                 .foregroundStyle(Color.ink)
-                .padding(20)
-                .frame(maxWidth: 720).frame(maxWidth: .infinity)
+                .padding(Theme.Spacing.page)
+                .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
             }
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Today")
@@ -127,8 +127,12 @@ struct TodayView: View {
         return NotebookCard {
             Text("Appointments").font(.headline)
             if upcoming.isEmpty {
-                Text("None recorded. Record one from your official confirmation — this app does not book appointments.")
-                    .font(.subheadline).foregroundStyle(Color.inkSecondary)
+                ContentUnavailableView {
+                    Label("No appointments yet", systemImage: "calendar")
+                } description: {
+                    Text("Record one from your official confirmation — this app does not book appointments.")
+                }
+                .foregroundStyle(Color.ink)
             }
             ForEach(upcoming) { a in
                 NavigationLink { AppointmentDetailView(appointmentID: a.id) } label: {
@@ -166,8 +170,8 @@ struct MyCardView: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(20)
-            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .padding(Theme.Spacing.page)
+            .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
         }
         .background(Color.paper.ignoresSafeArea())
         .navigationTitle("My situation card")
@@ -210,8 +214,8 @@ struct PersonalRehearsalView: View {
                 }
             }
             .foregroundStyle(Color.ink)
-            .padding(20)
-            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .padding(Theme.Spacing.page)
+            .frame(maxWidth: Theme.readableWidth).frame(maxWidth: .infinity)
         }
         .background(Color.paper.ignoresSafeArea())
         .navigationTitle("Rehearse")

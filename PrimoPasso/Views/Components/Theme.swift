@@ -29,14 +29,20 @@ extension UIColor {
 struct NotebookCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
+        // Content layer: a solid paper card, never glass.
+        VStack(alignment: .leading, spacing: Theme.Spacing.medium) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.ink.opacity(0.12)))
+            .padding(Theme.Spacing.regular)
+            .background(Color.card, in: .rect(cornerRadius: Theme.Radius.card))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.ink.opacity(0.10))
+            }
+            .shadow(color: Color.ink.opacity(0.06), radius: 10, y: 4)
     }
 }
 
+/// Content-layer buttons (inside cards and page text). Floating controls use the system
+/// `.glass` / `.glassProminent` styles instead.
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = .ink
     func makeBody(configuration: Configuration) -> some View {
@@ -45,7 +51,9 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, 16)
             .foregroundStyle(Color.paper)
-            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -56,8 +64,10 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, 16)
             .foregroundStyle(Color.ink)
-            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ink.opacity(0.3)))
+            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.ink.opacity(0.25)) }
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -79,7 +89,7 @@ struct DemoLabel: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 10).padding(.vertical, 5)
             .foregroundStyle(Color.terracotta)
-            .background(Color.terracotta.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color.terracotta.opacity(0.12), in: .capsule)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityLabel("Demo mode with a fictional sample student. Nothing here changes your own journey.")
     }

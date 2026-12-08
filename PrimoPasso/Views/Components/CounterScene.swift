@@ -74,10 +74,10 @@ struct SpeechBubble: View {
             Text(speaker).font(.caption.weight(.semibold)).foregroundStyle(Color.inkSecondary)
             Text(text).font(.title3.weight(.semibold)).foregroundStyle(tint)
         }
-        .padding(14)
+        .padding(Theme.Spacing.regular)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(tint.opacity(0.3)))
+        .background(Color.card, in: .rect(cornerRadius: Theme.Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(tint.opacity(0.3)) }
         .accessibilityElement(children: .combine)
     }
 }

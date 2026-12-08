@@ -43,7 +43,8 @@ struct LaunchView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Primo Passo")
-                        .font(.largeTitle.weight(.bold))
+                        .font(.largeTitle)
+                        .bold()
                         .accessibilityAddTraits(.isHeader)
                     Text("Your first steps in Italy")
                         .font(.title3)
@@ -53,22 +54,41 @@ struct LaunchView: View {
                     .font(.title3.weight(.semibold))
                 Text("Explain your situation, prepare for an office visit, and find people who can help. Works offline.")
                     .font(.body)
-                VStack(spacing: 12) {
-                    Button { model.startStory() } label: {
-                        Label("Explore the story — about 3 minutes", systemImage: "book")
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    Button { model.startJourney() } label: {
-                        Label("Start my journey", systemImage: "figure.walk")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                }
             }
             .foregroundStyle(Color.ink)
-            .padding(24)
+            .padding(Theme.Spacing.large)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
+        .safeAreaBar(edge: .bottom) { actions }
+    }
+
+    /// Functional layer: the two entry points float as glass above the page.
+    private var actions: some View {
+        GlassEffectContainer(spacing: Theme.Spacing.small) {
+            VStack(spacing: Theme.Spacing.medium) {
+                Button { model.startStory() } label: {
+                    Label("Explore the story — about 3 minutes", systemImage: "book")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(Color.paper)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.ink)
+                Button { model.startJourney() } label: {
+                    Label("Start my journey", systemImage: "figure.walk")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.glass)
+                .foregroundStyle(Color.ink)
+            }
+        }
+        .font(.headline)
+        .controlSize(.large)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .frame(maxWidth: 640)
+        .padding(.horizontal, Theme.Spacing.large)
+        .padding(.bottom, Theme.Spacing.small)
+        .frame(maxWidth: .infinity)
     }
 }
 
