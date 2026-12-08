@@ -36,18 +36,33 @@ struct SituationCardView: View {
 struct LargeCardView: View {
     let card: PhraseCard
     @Environment(\.dismiss) private var dismiss
+    @State private var speech = SpeechService()
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     ForEach(card.sentences) { Text($0.text).font(.system(.largeTitle, weight: .semibold)) }
                     Text(card.followUp).font(.system(.title, weight: .bold)).foregroundStyle(Color.sage)
+                    if speech.isAvailable {
+                        Button {
+                            speech.toggle(card.sentences.map(\.text) + [card.followUp])
+                        } label: {
+                            Label(speech.isSpeaking ? "Stop" : "Let the phone say it",
+                                  systemImage: speech.isSpeaking ? "stop.circle" : "speaker.wave.2")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityHint("Reads your card aloud in English with a built-in voice")
+                        Text("For when the words will not come. The text above stays on screen.")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    }
                 }
                 .foregroundStyle(Color.ink)
                 .padding(28)
             }
             .background(Color.paper.ignoresSafeArea())
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { speech.stop(); dismiss() } } }
+            .onDisappear { speech.stop() }
         }
     }
 }
@@ -134,6 +149,7 @@ struct ChecklistRow: View {
             }
         }
         .padding(.vertical, 4)
+        .sensoryFeedback(.selection, trigger: state)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(item.title). \(state == true ? "Have it" : state == false ? "Missing" : "Not answered")")
     }
@@ -223,6 +239,7 @@ struct RehearsalView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label(scene.disclaimer, systemImage: "theatermasks")
+                .sensoryFeedback(.impact(weight: .light), trigger: state.nodeID)
                 .font(.footnote).foregroundStyle(Color.inkSecondary)
             if let node = scene.node(state.nodeID) {
                 bubble(node)

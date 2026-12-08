@@ -44,3 +44,32 @@ Built against the Codex review of `c2977b8`.
 
 ### Deferred on purpose
 Foundation Models classifier, PDF export, widgets, Live Activities, App Intents, community platform, decorative map.
+
+## Stage 4 (2026-12-08): "Make it felt": opening scene, bookend, on-device AI, voice
+Codex was unavailable, so Claude did its own review and research instead (see `docs/RESEARCH-WINNERS.md`).
+
+### Why
+Recent winners (Unheard, Lost in Letters, Varai, PhoLife, Flourish-Face) share a pattern: the judge *experiences* the creator's problem in the first seconds, then gets a tool, and the app is plainly personal. Primo Passo opened with a paragraph of text, so the judge read about the moment instead of standing in it.
+
+### What changed
+- **Opening scene (chapter 1):** a Canvas illustration of the counter with a staff speech bubble, "Permesso di soggiorno?". The judge taps the unfamiliar words (permesso, codice fiscale, ricevuta) to decode them. It is labelled "authored reconstruction, not a transcript", and the creator's "Why I built this" follows.
+- **Bookend (chapter 6):** the same counter. The student now holds the card, and the speech bubble is the card's real sentences. Staff answer "Let me check which procedure applies to you", with an honest note that staff still decide.
+- **"What's worrying you?" in Help:** an optional on-device Apple Foundation Models classifier (`OnDeviceWorryClassifier`, `@Generable` enum, greedy sampling). It may **only pick one bundled topic ID** and never shows generated text. Keyword matching is used when the model is unavailable, errors, times out (8 s), invents an ID, or is unsure. Ambiguous keyword ties are not guessed. No Private Cloud Compute.
+- **"Let the phone say it":** the large card can be read aloud with the built-in en-GB system voice (AVSpeechSynthesizer, offline). The text stays on screen.
+- **Haptics:** selection feedback on checklist answers and decoded words; light impact on rehearsal steps.
+- **Pacing:** 25 / 35 / 40 / 25 / 25 / 20 s = 170 s (a test enforces ≤ 180 s).
+- **Self-review bug fixes:**
+  - My Card no longer saves (and alerts) just because the screen appeared.
+  - Own questions are no longer tied to the "community" resource.
+  - The After-the-visit desk question no longer assumes PoliTO.
+  - Going Back in the demo rehearsal resets "applied" state.
+
+### Validation actually performed
+- 70 tests in 11 suites pass (iPhone 17 simulator); zero warnings.
+- New tests: every model topic maps to a bundled HelpTopic; invented IDs are discarded; unavailable, error and timeout fall back; ambiguous ties are not guessed; opening-scene terms exist in the glossary; pacing is ≤ 180 s.
+- Screenshots checked: `stage4-moment.png`, `stage4-bookend.png`.
+
+### Not performed
+- The real Foundation Models path on an Apple Intelligence device (the simulator path was only exercised through fakes).
+- Help-screen screenshot, read-aloud audio, haptics on a device.
+- Everything still open from Stage 3 (VoiceOver, Reduce Motion, airplane mode, rotation, notifications, human content review).

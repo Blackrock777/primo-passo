@@ -4,6 +4,8 @@ struct HelpView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var noteDraft = ""
+    @State private var worry = ""
+    @State private var router = WorryRouter(classifier: OnDeviceWorryClassifier())
 
     private var allTopics: [HelpTopic] { model.content?.pack.helpTopics ?? [] }
 
@@ -18,6 +20,7 @@ struct HelpView: View {
     var body: some View {
         NavigationStack {
             List {
+                WorrySection(worry: $worry, router: router, topics: allTopics)
                 Section("Help topics") {
                     if matches.isEmpty {
                         Text("No exact match. Browse all topics below, or ask the university desk.")
@@ -41,7 +44,7 @@ struct HelpView: View {
                     .onDelete { idx in idx.map { model.personal.savedQuestions[$0].id }.forEach { model.deleteQuestion($0) } }
                     HStack {
                         TextField("Write a question", text: $noteDraft, axis: .vertical)
-                        Button("Save") { if model.saveQuestion(noteDraft, resourceID: "community") { noteDraft = "" } }
+                        Button("Save") { if model.saveQuestion(noteDraft, resourceID: SavedQuestion.ownQuestion) { noteDraft = "" } }
                             .disabled(noteDraft.trimmingCharacters(in: .whitespaces).isEmpty || !model.canWrite)
                     }
                 } header: { Text("My questions and notes") } footer: { Text("Stored only on this device.") }
@@ -122,5 +125,61 @@ struct SettingsView: View {
                             isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await model.deletePersonalData() } }
         }
+    }
+}
+
+/// "What's worrying you?" — free text routed to ONE authored topic. Never shows generated text.
+struct WorrySection: View {
+    @Binding var worry: String
+    let router: WorryRouter
+    let topics: [HelpTopic]
+
+    var body: some View {
+        Section {
+            TextField("e.g. The office asked for a document I don't have", text: $worry, axis: .vertical)
+                .lineLimit(1...3)
+                .submitLabel(.go)
+                .onSubmit { Task { await router.submit(worry, topics: topics) } }
+            Button {
+                Task { await router.submit(worry, topics: topics) }
+            } label: {
+                Label("Find the right topic", systemImage: "arrow.turn.down.right")
+            }
+            .disabled(worry.trimmingCharacters(in: .whitespaces).isEmpty || router.outcome == .working)
+            switch router.outcome {
+            case .idle:
+                EmptyView()
+            case .working:
+                HStack { ProgressView(); Text("Looking on this device…").foregroundStyle(Color.inkSecondary) }
+            case .matched(let id, let method):
+                if let topic = topics.first(where: { $0.id == id }) {
+                    NavigationLink { HelpTopicView(topic: topic) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Suggested topic").font(.caption.weight(.semibold)).foregroundStyle(Color.inkSecondary)
+                            Text(topic.title).font(.headline)
+                            Text(topic.summary).font(.subheadline).foregroundStyle(Color.inkSecondary)
+                        }
+                    }
+                    Text(method == .onDevice
+                         ? "Picked by Apple's on-device model from this app's topics. Nothing left your phone. The guidance itself is written and sourced, not generated."
+                         : "Matched by keywords. The guidance is written and sourced, not generated.")
+                        .font(.footnote).foregroundStyle(Color.inkSecondary)
+                }
+            case .noMatch(let note):
+                VStack(alignment: .leading, spacing: 4) {
+                    if let note { Text(note).font(.footnote).foregroundStyle(Color.inkSecondary) }
+                    Text("No single topic fits. Browse the topics below, or save this as a question for a university desk.")
+                }
+            }
+        } header: {
+            Text("What's worrying you?")
+        } footer: {
+            switch router.modelStatus {
+            case .available: Text("Uses Apple's on-device model when available. Works offline.")
+            case .unavailable(let why): Text("\(why). Keyword matching is used instead; it works offline.")
+            }
+        }
+        .task { await router.refreshAvailability() }
+        .onChange(of: worry) { _, new in if new.isEmpty { router.reset() } }
     }
 }

@@ -22,12 +22,12 @@ final class DemoSession {
         /// Product pacing target, not a timer.
         var targetSeconds: Int {
             switch self {
-            case .moment: 15
-            case .words: 40
+            case .moment: 25
+            case .words: 35
             case .rehearse: 40
-            case .prepare: 30
+            case .prepare: 25
             case .support: 25
-            case .reflection: 15
+            case .reflection: 20
             }
         }
     }
@@ -41,6 +41,8 @@ final class DemoSession {
     var rehearsal: RehearsalState
     var rehearsalFactsApplied = false
     var permitPreparationRevealed = false
+    /// Glossary terms the judge has decoded in the opening scene.
+    var decodedTerms: Set<String> = []
     var sampleAppointment: Appointment? { state.appointments.first }
 
     init(content: ContentPack, clock: AppClock = SystemClock(), store: StateStore = InMemoryStateStore()) {
@@ -97,6 +99,8 @@ final class DemoSession {
         }
     }
 
+    func rehearsalBack() { rehearsal = RehearsalEngine.back(rehearsal); rehearsalFactsApplied = false }
+
     func restartRehearsal() { rehearsal = RehearsalEngine.start(content.rehearsal); rehearsalFactsApplied = false }
 
     /// The student explicitly confirms the facts their rehearsal answers proposed.
@@ -134,6 +138,7 @@ final class DemoSession {
         rehearsal = RehearsalEngine.start(content.rehearsal)
         rehearsalFactsApplied = false
         permitPreparationRevealed = false
+        decodedTerms = []
         try? store.deleteAll()
     }
 
@@ -141,6 +146,7 @@ final class DemoSession {
 
     #if DEBUG
     func prefillForScreenshots(upTo chapter: Chapter) {
+        if ProcessInfo.processInfo.arguments.contains("-decodeOne") { decodedTerms = [content.story.momentTermIDs[0]] }
         state.facts = SituationFacts(newlyArrived: true, firstTaxCodeRequest: true, permitIssued: false,
                                      documents: ["passport": true, "visa": true])
         if chapter.rawValue >= Chapter.rehearse.rawValue {

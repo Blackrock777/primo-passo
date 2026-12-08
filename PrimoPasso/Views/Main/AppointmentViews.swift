@@ -238,7 +238,7 @@ struct AfterVisitView: View {
         let text = [docTitle, detail.trimmingCharacters(in: .whitespacesAndNewlines)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
         guard model.addInstruction(kind, detail: text, documentID: documentID) else { return }
         if kind == .askUniversityDesk, !detail.isEmpty {
-            model.saveQuestion(detail, resourceID: "polito-immigration-desk")
+            model.saveQuestion(detail, resourceID: model.personal.profile.isPoliTO ? "polito-immigration-desk" : SavedQuestion.ownQuestion)
         }
         if kind == .attendAppointment { addAppointment = true } else { dismiss() }
     }

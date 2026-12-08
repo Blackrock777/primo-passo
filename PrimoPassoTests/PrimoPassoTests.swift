@@ -687,3 +687,84 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         #expect(s.contains("Thursday") && s.contains("December") && s.contains("18:00"))
     }
 }
+
+// MARK: - Stage 4: worry routing, opening scene
+
+private struct FakeClassifier: WorryClassifier {
+    var status: ClassifierAvailability = .available
+    var answer: String?
+    var error: (any Error)?
+    var delay: Duration = .zero
+    func availability() async -> ClassifierAvailability { status }
+    func classify(_ worry: String, topics: [HelpTopic]) async throws -> String? {
+        if delay > .zero { try await Task.sleep(for: delay) }
+        if let error { throw error }
+        return answer
+    }
+}
+private struct Boom: Error {}
+
+@Suite @MainActor struct WorryRouting {
+    @Test func everyModelTopicIsABundledHelpTopic() throws {
+        let ids = Set(try loadContent().helpTopics.map(\.id))
+        for t in WorryTopic.allCases where t != .noneOfThese { #expect(ids.contains(t.rawValue), "\(t.rawValue)") }
+        #expect(ids.count == WorryTopic.allCases.count - 1)
+    }
+
+    @Test func onDeviceAnswerIsUsedWhenItIsABundledTopic() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing"))
+        await r.submit("where do I sleep", topics: topics)
+        #expect(r.outcome == .matched(topicID: "housing", method: .onDevice))
+    }
+
+    @Test func inventedTopicIsDiscardedAndKeywordsTakeOver() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "visa-lottery"))
+        await r.submit("I need a fiscale code", topics: topics)
+        #expect(r.outcome == .matched(topicID: "first-tax-code", method: .keywords))
+    }
+
+    @Test func unavailableModelUsesKeywords() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(status: .unavailable("off"), answer: "housing"))
+        await r.submit("questura fingerprint photos", topics: topics)
+        #expect(r.outcome == .matched(topicID: "fingerprinting", method: .keywords))
+    }
+
+    @Test func errorAndTimeoutFallBack() async throws {
+        let topics = try loadContent().helpTopics
+        let failing = WorryRouter(classifier: FakeClassifier(error: Boom()))
+        await failing.submit("asl health insurance", topics: topics)
+        #expect(failing.outcome == .matched(topicID: "health", method: .keywords))
+        let slow = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .seconds(5)), timeout: .milliseconds(50))
+        await slow.submit("nothing relevant here", topics: topics)
+        #expect(slow.outcome == .noMatch(note: "The on-device model could not help this time."))
+    }
+
+    @Test func ambiguousKeywordsAreNotGuessed() throws {
+        let topics = try loadContent().helpTopics
+        #expect(KeywordMatcher.match("lost", topics: topics) == nil)        // tax-code duplicate vs missing document
+        #expect(KeywordMatcher.match("", topics: topics) == nil)
+        #expect(KeywordMatcher.match("pisa community", topics: topics)?.id == "community")
+    }
+
+    @Test func emptyInputStaysIdle() async throws {
+        let r = WorryRouter(classifier: nil)
+        await r.submit("   ", topics: try loadContent().helpTopics)
+        #expect(r.outcome == .idle)
+    }
+}
+
+@Suite struct OpeningScene {
+    @Test func momentTermsAreGlossaryEntries() throws {
+        let p = try loadContent()
+        #expect(!p.story.momentTermIDs.isEmpty)
+        for id in p.story.momentTermIDs { #expect(p.term(id) != nil, "\(id)") }
+        #expect(p.story.momentReconstructionNote.contains("not a transcript"))
+    }
+
+    @Test func pacingStaysWithinThreeMinutes() {
+        #expect(DemoSession.Chapter.allCases.map(\.targetSeconds).reduce(0, +) <= 180)
+    }
+}

@@ -109,24 +109,89 @@ struct StoryView: View {
     }
 }
 
-// MARK: - 1. The moment (~15 s)
+// MARK: - 1. The moment (~20 s)
 
 private struct MomentChapter: View {
-    let session: DemoSession
+    @Bindable var session: DemoSession
+
     var body: some View {
+        let story = session.content.story
+        let terms = story.momentTermIDs.compactMap(session.content.term)
         VStack(alignment: .leading, spacing: 16) {
+            Text(story.momentIntro).font(.body.weight(.medium))
+            CounterScene(stage: .before)
+                .frame(height: 190)
+            SpeechBubble(speaker: "Office staff", text: story.momentStaffLine)
+            Text(story.momentPrompt).foregroundStyle(Color.inkSecondary)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(terms) { t in
+                    DecodeChip(term: t, decoded: session.decodedTerms.contains(t.id)) {
+                        if session.decodedTerms.contains(t.id) { session.decodedTerms.remove(t.id) }
+                        else { session.decodedTerms.insert(t.id) }
+                    }
+                }
+            }
+            if !terms.isEmpty && session.decodedTerms.count == terms.count {
+                NotebookCard {
+                    Label(story.momentDecoded, systemImage: "lightbulb").foregroundStyle(Color.sage)
+                }
+            }
+            Text(story.momentReconstructionNote).font(.footnote).foregroundStyle(Color.inkSecondary)
             NotebookCard {
                 Text("Why I built this").font(.headline).foregroundStyle(Color.terracotta)
-                ForEach(session.content.story.momentParagraphs, id: \.self) { Text($0) }
+                ForEach(story.momentParagraphs, id: \.self) { Text($0) }
             }
             NotebookCard {
                 Label("Meet the sample student", systemImage: "person.crop.circle").font(.headline)
-                Text(session.content.story.demoStudentDescription)
+                Text(story.demoStudentDescription)
             }
             Button("Skip to the tools") { session.go(to: .words) }
                 .font(.subheadline.weight(.semibold))
                 .accessibilityHint("Jumps to the situation card chapter")
         }
+    }
+}
+
+/// An unfamiliar word that turns into plain English when tapped.
+struct DecodeChip: View {
+    let term: GlossaryTerm
+    let decoded: Bool
+    let toggle: () -> Void
+
+    /// "Residence permit (permesso di soggiorno)" -> "permesso di soggiorno"
+    private var original: String {
+        if let open = term.term.firstIndex(of: "("), let close = term.term.lastIndex(of: ")") {
+            return String(term.term[term.term.index(after: open)..<close])
+        }
+        return term.term
+    }
+
+    var body: some View {
+        Button(action: toggle) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(original).font(.title3.weight(.semibold)).italic(!decoded)
+                    Spacer()
+                    Image(systemName: decoded ? "checkmark.circle.fill" : "hand.tap")
+                        .foregroundStyle(decoded ? Color.sage : Color.inkSecondary)
+                        .accessibilityHidden(true)
+                }
+                if decoded {
+                    Text(term.term).font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
+                    Text(term.plain).font(.subheadline).multilineTextAlignment(.leading)
+                }
+            }
+            .foregroundStyle(Color.ink)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(decoded ? Color.sage : Color.ink.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: decoded ? [] : [5, 4])))
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: decoded)
+        .accessibilityLabel(decoded ? "\(original): \(term.plain)" : original)
+        .accessibilityHint(decoded ? "Tap to hide the meaning" : "Tap to see what it means")
     }
 }
 
@@ -160,7 +225,7 @@ private struct RehearseChapter: View {
                 .foregroundStyle(Color.inkSecondary)
             RehearsalView(pack: session.content, state: session.rehearsal, factsApplied: session.rehearsalFactsApplied,
                           choose: { session.choose($0) },
-                          back: { session.rehearsal = RehearsalEngine.back(session.rehearsal) },
+                          back: { session.rehearsalBack() },
                           restart: { session.restartRehearsal() },
                           applyFacts: { session.applyRehearsalFacts() })
         }
@@ -248,17 +313,25 @@ private struct SupportChapter: View {
     }
 }
 
-// MARK: - 6. Your next move (~15 s)
+// MARK: - 6. Your next move (~15 s) — bookends the opening scene
 
 private struct ReflectionChapter: View {
     let session: DemoSession
     var body: some View {
         let card = session.phraseCard
         let plan = session.nextActionPlan
+        let story = session.content.story
         VStack(alignment: .leading, spacing: 16) {
+            Text(story.bookendTitle).font(.title3.weight(.semibold))
+            CounterScene(stage: .after).frame(height: 190)
+            SpeechBubble(speaker: "\(story.demoStudentName) shows the card",
+                         text: card.assertionCount > 0 ? card.sentences.prefix(2).map(\.text).joined(separator: " ") : card.followUp,
+                         tint: .sage)
+            SpeechBubble(speaker: "Office staff", text: story.bookendStaffLine)
+            Text(story.bookendNote).font(.footnote).foregroundStyle(Color.inkSecondary)
             NotebookCard {
-                Text(session.content.story.reflectionTitle).font(.title2.weight(.bold))
-                Text(session.content.story.reflectionBody).font(.title3)
+                Text(story.reflectionTitle).font(.title2.weight(.bold))
+                Text(story.reflectionBody).font(.title3)
             }
             outcome("Sam can explain the situation", "text.bubble",
                     card.assertionCount > 0 ? "\"\(card.sentences[0].text)\"" : "Not yet — go back and confirm a fact.")

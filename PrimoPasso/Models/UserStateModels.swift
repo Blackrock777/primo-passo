@@ -144,6 +144,8 @@ enum ReminderOffset: String, Codable, CaseIterable, Sendable {
 }
 
 struct SavedQuestion: Codable, Identifiable, Equatable, Sendable {
+    /// A question the student wrote themselves, not tied to one service.
+    static let ownQuestion = ""
     let id: UUID
     var resourceID: String
     var text: String

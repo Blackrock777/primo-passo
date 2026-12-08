@@ -224,6 +224,17 @@ struct StoryContent: Codable, Hashable, Sendable {
     let demoAppointmentPlace: String
     let reflectionTitle: String
     let reflectionBody: String
+    /// The opening scene: the judge stands at the counter and decodes unfamiliar words.
+    let momentIntro: String
+    let momentStaffLine: String
+    let momentTermIDs: [String]
+    let momentPrompt: String
+    let momentDecoded: String
+    let momentReconstructionNote: String
+    /// The closing bookend: the same counter, now prepared.
+    let bookendTitle: String
+    let bookendStaffLine: String
+    let bookendNote: String
 }
 
 struct ContentPack: Codable, Sendable {

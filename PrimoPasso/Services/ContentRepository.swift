@@ -79,6 +79,7 @@ struct ContentRepository: Sendable {
         problems += RehearsalEngine.problems(in: p.rehearsal)
         check(JourneyEngine.pilotOrder, in: taskIDs, "pilot order", "task")
         check([p.story.demoChecklistTaskID], in: taskIDs, "story", "task")
+        check(p.story.momentTermIDs, in: glossaryIDs, "story moment", "glossary")
         for reason in ScopeReason.allCases where !p.scopeMessages.contains(where: { $0.reason == reason }) {
             problems.append("missing scope message \(reason.rawValue)")
         }

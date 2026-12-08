@@ -28,7 +28,8 @@ The demo must take about 3 minutes and work in airplane mode, with no login, ana
 | 1 | Check the repo and toolchain; create the project | ✅ Done |
 | 2 | Full 3-minute English demo story + deterministic next-action engine | ✅ Done, 28/28 tests pass |
 | 3 | Codex review fixes, plus the core experience: rehearsal, personal card, After the visit, appointments + reminders, contextual support | ✅ Done locally, 61/61 tests pass (**not pushed**; see section 8) |
-| 4 | Device checks (VoiceOver, Reduce Motion, airplane mode, notifications), human content review, then the optional Foundation Models classifier | ⏳ Next |
+| 4 | Opening counter scene + bookend, on-device AI topic picker, read-aloud, haptics, bug fixes | ✅ Done, 70/70 tests, pushed |
+| 5 | Device checks (VoiceOver, Reduce Motion, airplane mode, notifications, Apple Intelligence device), your own wording, human content review, app icon, packaging | ⏳ Next |
 | 5 | Packaging instructions, credits, AI-assistance log, content-review checklist | ⏳ (log + checklist already started in `docs/`) |
 
 ## 3. What was built in Stage 1–2
@@ -143,3 +144,21 @@ Risks to keep in mind:
 - Packaging for 8–28 Feb 2027
 
 **Test the 3-minute demo:** launch → "Explore the story" → read the moment, then Begin → set Sam's facts and tap "Why this sentence?" → Rehearse: choose "I am unsure", then "I have a receipt", then "No, I did not bring it" → "Use these answers in the card" → Prepare: mark the form Missing and the passport Missing, and watch it leave the card → reveal "same time" → Support: save a PISA question and record the sample appointment → Your next move.
+
+---
+
+## 9. Stage 4 (2026-12-08): make it felt
+
+**Why:** Codex was down, so I reviewed the app myself and studied winning projects on GitHub (Unheard, Lost in Letters, Varai, PhoLife, Flourish-Face, Neuralia). Winners let the judge *feel* the problem in the first seconds, then give a tool, and they are clearly personal. Our opening was only text.
+
+**What I built:**
+1. **Opening scene:** a drawing of the office counter. Staff ask "Permesso di soggiorno?" and the judge taps the Italian words to understand them. Then your "Why I built this".
+2. **Ending:** the same counter, but now the student holds their card and staff say "Let me check which procedure applies to you."
+3. **"What's worrying you?"** in Help: type a worry. Apple's on-device AI (on supported iPhones) picks one of the app's own help topics; otherwise keyword matching does. The AI never writes advice, and nothing leaves the phone.
+4. **"Let the phone say it":** the big card is read aloud in English.
+5. **Haptics,** plus 4 bug fixes from my own review.
+6. **Tests:** 70 pass (9 new).
+
+**What you must do:** put the scene in your own words; test on a real iPhone with Apple Intelligence; do the VoiceOver check; review sources yourself.
+
+**Next steps:** Stage 5: app icon, device checks, your wording, content review, then packaging for the Feb 2027 submission window.

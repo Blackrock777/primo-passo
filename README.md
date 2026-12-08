@@ -28,9 +28,20 @@ Debug-only launch arguments: `-demoChapter N` (0–5) opens the story at a chapt
 | ProgressStore | `Services/ProgressStore.swift` | Atomic Codable file store, schema v2 with v1 migration. A newer schema locks writes; unreadable files are moved aside with unique names |
 | StateTransitions | `Services/StateTransitions.swift` | The only way task statuses change; keeps tasks, card facts and later steps consistent |
 | ReminderService | `Services/ReminderService.swift` | Notification scheduling behind an injectable `NotificationScheduler`; deterministic IDs |
+| WorryRouter | `Services/WorryRouter.swift` + `OnDeviceWorryClassifier.swift` | "What's worrying you?": the on-device Foundation Models picks one bundled topic ID; keyword fallback; never shows generated text |
+| SpeechService | `Services/SpeechService.swift` | Reads the large card aloud with a built-in English voice (offline) |
+| CounterScene | `Views/Components/CounterScene.swift` | Original Canvas illustration used for the opening scene and closing bookend |
 | RomeTime | `Models/RomeTime.swift` | Europe/Rome calendar maths and an injectable clock |
 | DemoSession | `App/DemoSession.swift` | The 3-minute story. Runs in memory with its own store and never touches personal state |
 
 Editorial content (`Resources/content-en.json`) is kept separate from user state (`JourneyState`).
 
 See `docs/` for stage notes, the AI-assistance log and the content-review checklist.
+
+## Stage 4 highlights
+- The story opens **at the counter**: tap "permesso", "codice fiscale" and "ricevuta" to decode them, then read why I built this.
+- It closes at **the same counter**, with the student holding their card.
+- Help has **"What's worrying you?"**: Apple's on-device model (when available) picks one of the app's own topics, with a keyword fallback. Everything stays on the phone.
+- The large card can **speak** with a built-in voice.
+
+See `docs/STAGES.md` and `docs/RESEARCH-WINNERS.md`.

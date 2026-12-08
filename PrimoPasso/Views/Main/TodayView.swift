@@ -174,6 +174,7 @@ struct MyCardView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { draft = model.personal.facts }
         .onChange(of: draft) { _, new in
+            guard new != model.personal.facts else { return }   // appearing or reverting is not an edit
             // If the save fails, show the saved facts again so the screen never claims an unsaved answer.
             if !model.updateFacts(new) { draft = model.personal.facts }
         }
