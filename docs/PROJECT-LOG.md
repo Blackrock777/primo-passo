@@ -78,3 +78,28 @@ The demo must take about 3 minutes and work in airplane mode, with no login, ana
 5. **Stage 5:** packaging steps for the Feb 2027 submission (8–28 Feb), credits, final AI log
 
 To continue, tell Claude: *"Continue Primo Passo Stage 3"*.
+
+---
+
+## 7. Improvement ideas (researched 2026-12-08), not yet decided
+
+What recent Distinguished Winners have in common (Apple Newsroom, 2025 and 2026):
+- A personal story plus one memorable interaction built on Apple frameworks (PencilKit + Accelerate, AirPods motion, Core ML hand tracking, Foundation Models)
+- Accessibility built in from the start. One winner wanted her app to feel "calm, not clinical."
+- 2026 theme: "AI meets accessibility". New for 2027: any Apple platform is accepted.
+
+Ranked ideas for Primo Passo:
+1. **Replay the counter moment.** An authored, branching role-play at the office counter. The clerk asks "Where is your permesso?", the user first gets stuck, then answers with the situation card. This turns the founder story into something the user plays.
+2. **"What's worrying you?"** The user types a worry. On-device Foundation Models picks a bundled help topic, and the app shows the authored card. Falls back to the topic menu.
+3. **Bureaucracy word decoder.** An English glossary: codice fiscale, permesso di soggiorno, Questura, marca da bollo, Sportello Amico, Patronato, ricevuta. It links into the tasks.
+4. **Printable "visit packet".** Situation card + checklist + questions, exported as a PDF with ImageRenderer/ShareLink. Works offline.
+5. **Appointment-day widget / Live Activity, plus App Intents.** For example: "Today 10:30: bring passport + receipt".
+6. **Calm mode (cognitive accessibility).** Shorter sentences and one step per screen, for when stress makes reading hard. Plus VoiceOver, Dynamic Type and Reduce Motion.
+7. **Hand-drawn Turin journey map.** An original illustration, not MapKit: campus → tabacchi → post office → Questura.
+8. **Real user research.** Interview 3–5 international students (with consent) and test the demo with them. This strengthens the essays and the impact claim.
+
+Risks to keep in mind:
+- Judges may run the app in the Simulator or on a Mac. Anything that needs the camera needs a non-camera path.
+- Translating the card into Italian conflicts with the "all content in English" rule. Keep it for the public release unless Apple clarifies.
+- Foundation Models may be unavailable on the judging device, so every AI feature needs an authored fallback.
+- Keep the demo to 3 minutes. Each idea must replace something, not just add to it.
