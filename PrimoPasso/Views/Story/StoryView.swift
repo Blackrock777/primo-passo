@@ -12,7 +12,7 @@ struct StoryView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.page) {
                         header.id("top")
                         chapterBody
                             .transition(reduceMotion ? .identity : .opacity)
@@ -31,6 +31,8 @@ struct StoryView: View {
             .background(Color.paper.ignoresSafeArea())
             // Functional layer: floating glass controls that join the scroll edge effect.
             .safeAreaBar(edge: .bottom) { footer }
+            // Give the glass bar a backing from the start, so text never shows muddily between the buttons.
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(role: .close) { model.returnToLaunch() }
@@ -135,13 +137,13 @@ private struct MomentChapter: View {
     var body: some View {
         let story = session.content.story
         let terms = story.momentTermIDs.compactMap(session.content.term)
-        VStack(alignment: .leading, spacing: 16) {
-            Text(story.momentIntro).font(.body.weight(.medium))
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
+            Text(story.momentIntro).font(.body)
             CounterScene(stage: .before)
                 .frame(height: 190)
             SpeechBubble(speaker: "Office staff", text: story.momentStaffLine)
             Text(story.momentPrompt).foregroundStyle(Color.inkSecondary)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                 ForEach(terms) { t in
                     DecodeChip(term: t, decoded: session.decodedTerms.contains(t.id)) {
                         if session.decodedTerms.contains(t.id) { session.decodedTerms.remove(t.id) }
@@ -164,7 +166,7 @@ private struct MomentChapter: View {
                 Text(story.demoStudentDescription)
             }
             Button("Skip to the tools") { session.go(to: .words) }
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline).bold()
                 .accessibilityHint("Jumps to the situation card chapter")
         }
     }
@@ -186,16 +188,16 @@ struct DecodeChip: View {
 
     var body: some View {
         Button(action: toggle) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 HStack {
-                    Text(original).font(.title3.weight(.semibold)).italic(!decoded)
+                    Text(original).font(.title3).bold().italic(!decoded)
                     Spacer()
                     Image(systemName: decoded ? "checkmark.circle.fill" : "hand.tap")
                         .foregroundStyle(decoded ? Color.sage : Color.inkSecondary)
                         .accessibilityHidden(true)
                 }
                 if decoded {
-                    Text(term.term).font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
+                    Text(term.term).font(.subheadline).bold().foregroundStyle(Color.sage)
                     Text(term.plain).font(.subheadline).multilineTextAlignment(.leading)
                 }
             }
@@ -223,7 +225,7 @@ private struct WordsChapter: View {
     @State private var presenting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
             Text("Choose only what is true for \(session.content.story.demoStudentName). Each answer adds or removes one sentence.")
                 .foregroundStyle(Color.inkSecondary)
             FactsEditor(facts: $session.facts, library: session.content.phrases,
@@ -241,7 +243,7 @@ private struct WordsChapter: View {
 private struct RehearseChapter: View {
     @Bindable var session: DemoSession
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
             Text("\(session.content.rehearsal.setting) Pick what \(session.content.story.demoStudentName) could honestly say. There is no score.")
                 .foregroundStyle(Color.inkSecondary)
             RehearsalView(pack: session.content, state: session.rehearsal, factsApplied: session.rehearsalFactsApplied,
@@ -258,7 +260,7 @@ private struct RehearseChapter: View {
 private struct PrepareChapter: View {
     @Bindable var session: DemoSession
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
             Text("Tap what \(session.content.story.demoStudentName) has for the tax-code visit. A missing item becomes a next step — and leaves the card.")
                 .foregroundStyle(Color.inkSecondary)
             if let task = session.checklistTask {
@@ -278,7 +280,7 @@ private struct PrepareChapter: View {
                         .font(.headline).foregroundStyle(Color.sage)
                     Text("Permit preparation does not wait for the tax code. PoliTO lists a tax-code copy only \"if available\" for a first permit application.")
                     Text("Sam can start the permit kit today, alongside the tax-code request.")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline).bold()
                 }
             } else {
                 Button { session.permitPreparationRevealed = true } label: {
@@ -296,7 +298,7 @@ private struct SupportChapter: View {
     @Bindable var session: DemoSession
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
             Text("People who have done this before can help. Save one question, then see how the next appointment would be remembered.")
                 .foregroundStyle(Color.inkSecondary)
             ForEach(["pisa", "polito-immigration-desk"].compactMap { id in session.content.resources.first { $0.id == id } }) { r in
@@ -313,9 +315,9 @@ private struct SupportChapter: View {
             if let appt = session.sampleAppointment {
                 NotebookCard {
                     Label("Sample appointment recorded", systemImage: "calendar").font(.headline)
-                    Text(appt.title).font(.body.weight(.semibold))
+                    Text(appt.title).font(.body).bold()
                     if let d = appt.date { Text("\(RomeTime.format(d, style: .complete)) · Italy time") }
-                    Text("Reminder preview").font(.subheadline.weight(.semibold))
+                    Text("Reminder preview").font(.subheadline).bold()
                     ForEach(appt.reminders, id: \.self) { r in
                         if let when = RomeTime.reminderDate(for: appt, offset: r) {
                             Label("\(r.label): \(RomeTime.format(when))", systemImage: "bell")
@@ -342,8 +344,8 @@ private struct ReflectionChapter: View {
         let card = session.phraseCard
         let plan = session.nextActionPlan
         let story = session.content.story
-        VStack(alignment: .leading, spacing: 16) {
-            Text(story.bookendTitle).font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
+            Text(story.bookendTitle).font(.title3).bold()
             CounterScene(stage: .after).frame(height: 190)
             SpeechBubble(speaker: "\(story.demoStudentName) shows the card",
                          text: card.assertionCount > 0 ? card.sentences.prefix(2).map(\.text).joined(separator: " ") : card.followUp,

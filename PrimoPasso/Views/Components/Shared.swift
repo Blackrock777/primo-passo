@@ -14,7 +14,7 @@ struct SituationCardView: View {
                     .font(.subheadline).foregroundStyle(Color.inkSecondary)
             }
             ForEach(card.sentences) { s in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                     Text(s.text).font(.title3)
                     if showWhy {
                         Label(s.because, systemImage: "info.circle")
@@ -24,9 +24,9 @@ struct SituationCardView: View {
                 .accessibilityElement(children: .combine)
             }
             Divider()
-            Text(card.followUp).font(.body.weight(.semibold))
+            Text(card.followUp).font(.body).bold()
             Button(showWhy ? "Hide why" : "Why this sentence?") { withAnimation { showWhy.toggle() } }
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline).bold()
             Text("Written by the app's author, not generated. It explains your situation; it does not decide eligibility, and staff may still need an interpreter or other help.")
                 .font(.footnote).foregroundStyle(Color.inkSecondary)
         }
@@ -41,7 +41,7 @@ struct LargeCardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                     ForEach(card.sentences) { Text($0.text).font(.system(.largeTitle, weight: .semibold)) }
                     Text(card.followUp).font(.system(.title, weight: .bold)).foregroundStyle(Color.sage)
                     if speech.isAvailable {
@@ -58,7 +58,7 @@ struct LargeCardView: View {
                     }
                 }
                 .foregroundStyle(Color.ink)
-                .padding(28)
+                .padding(Theme.Spacing.large)
             }
             .background(Color.paper.ignoresSafeArea())
             .toolbar {
@@ -80,8 +80,8 @@ struct TriStateRow: View {
     @Binding var value: Bool?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.body.weight(.medium))
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            Text(title).font(.body)
             Picker(title, selection: $value) {
                 Text(yes).tag(Bool?.some(true))
                 Text(no).tag(Bool?.some(false))
@@ -91,7 +91,7 @@ struct TriStateRow: View {
             .labelsHidden()
             .accessibilityLabel(title)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.Spacing.tight)
     }
 }
 
@@ -130,19 +130,19 @@ struct ChecklistRow: View {
     let set: (Bool?) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: state == true ? "checkmark.circle.fill" : state == false ? "exclamationmark.circle" : "circle")
                     .foregroundStyle(state == true ? Color.sage : state == false ? Color.terracotta : Color.inkSecondary)
                     .accessibilityHidden(true)
-                Text(item.title + (item.isOptional ? " (optional)" : "")).font(.body.weight(.medium))
+                Text(item.title + (item.isOptional ? " (optional)" : "")).font(.body)
             }
             if let d = item.detail { Text(d).font(.footnote).foregroundStyle(Color.inkSecondary) }
             if showPoliToNote, let n = item.poliToNote {
                 Label(n, systemImage: "building.columns").font(.footnote).foregroundStyle(Color.inkSecondary)
             }
             if editable {
-                HStack(spacing: 8) {
+                HStack(spacing: Theme.Spacing.small) {
                     choice("Have it", selected: state == true) { set(state == true ? nil : true) }
                     choice("Missing", selected: state == false) { set(state == false ? nil : false) }
                 }
@@ -152,7 +152,7 @@ struct ChecklistRow: View {
                     .font(.subheadline).foregroundStyle(Color.terracotta)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Theme.Spacing.tight)
         .sensoryFeedback(.selection, trigger: state)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(item.title). \(state == true ? "Have it" : state == false ? "Missing" : "Not answered")")
@@ -162,8 +162,8 @@ struct ChecklistRow: View {
         Button(action: action) {
             Label(title, systemImage: selected ? "checkmark" : "circle.dashed")
                 .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 8)
+                .font(.subheadline).bold()
+                .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.small)
                 .frame(minHeight: 44)
                 .foregroundStyle(selected ? Color.paper : Color.ink)
                 .background(selected ? Color.ink : Color.ink.opacity(0.07), in: Capsule())
@@ -185,7 +185,7 @@ struct GlossaryChips: View {
     var body: some View {
         let terms = ids.compactMap(pack.term)
         if !terms.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 ForEach(terms) { t in
                     Button { shown = t } label: {
                         Label("What is \"\(t.term)\"?", systemImage: "character.book.closed")
@@ -207,11 +207,11 @@ struct GlossaryCardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                     Text(term.term).font(.title2).bold()
                     Text(term.plain).font(.title3)
                     if let d = term.detail {
-                        DisclosureGroup("More detail", isExpanded: $more) { Text(d).padding(.top, 4) }
+                        DisclosureGroup("More detail", isExpanded: $more) { Text(d).padding(.top, Theme.Spacing.tight) }
                     }
                     Text("Plain-language explanation written for Primo Passo.")
                         .font(.footnote).foregroundStyle(Color.inkSecondary)
@@ -243,7 +243,7 @@ struct RehearsalView: View {
     private var scene: RehearsalScene { pack.rehearsal }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
             Label(scene.disclaimer, systemImage: "theatermasks")
                 .sensoryFeedback(.impact(weight: .light), trigger: state.nodeID)
                 .font(.footnote).foregroundStyle(Color.inkSecondary)
@@ -255,7 +255,7 @@ struct RehearsalView: View {
                 if node.ends {
                     ending
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: Theme.Spacing.medium) {
                         ForEach(node.choices) { c in
                             Button { choose(c.id) } label: { Text(c.label).multilineTextAlignment(.center) }
                                 .buttonStyle(SecondaryButtonStyle())
@@ -283,7 +283,7 @@ struct RehearsalView: View {
         case .guide: ("Primo Passo", "lightbulb")
         }
         return NotebookCard {
-            Label(who, systemImage: symbol).font(.subheadline.weight(.semibold))
+            Label(who, systemImage: symbol).font(.subheadline).bold()
                 .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
             Text(node.text).font(node.speaker == .guide ? .body : .title3)
             if let note = node.note {
@@ -335,18 +335,18 @@ struct ResourceCard: View {
     var body: some View {
         NotebookCard {
             Text(resource.name).font(.headline)
-            Label(provenanceText, systemImage: "checkmark.seal").font(.caption.weight(.semibold)).foregroundStyle(Color.sage)
+            Label(provenanceText, systemImage: "checkmark.seal").font(.caption).bold().foregroundStyle(Color.sage)
             Text(resource.summary)
             Label(resource.whyItHelps, systemImage: "hand.thumbsup").font(.subheadline)
             ForEach(resource.contacts, id: \.value) { c in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                     Text("\(c.label): \(c.value)").font(.subheadline).textSelection(.enabled)
-                    HStack(spacing: 10) {
+                    HStack(spacing: Theme.Spacing.medium) {
                         if c.requiresInternet {
                             Label("Needs internet", systemImage: "wifi").font(.caption).foregroundStyle(Color.inkSecondary)
                         }
                         if c.kind == .email, let url = URL(string: "mailto:\(c.value)") {
-                            Button("Write email") { openURL(url) }.font(.caption.weight(.semibold))
+                            Button("Write email") { openURL(url) }.font(.caption).bold()
                         }
                     }
                 }
@@ -358,7 +358,7 @@ struct ResourceCard: View {
                     .font(.caption).foregroundStyle(Color.inkSecondary)
             }
             if let onSaveQuestion {
-                Text("A question to ask").font(.subheadline.weight(.semibold))
+                Text("A question to ask").font(.subheadline).bold()
                 ForEach(resource.suggestedQuestions, id: \.self) { q in
                     Button { onSaveQuestion(q) } label: {
                         Label(q, systemImage: "bookmark").font(.subheadline).multilineTextAlignment(.leading)
@@ -381,8 +381,8 @@ struct ResourceCard: View {
 struct SourceRow: View {
     let source: SourceRecord
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(source.title).font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+            Text(source.title).font(.subheadline).bold()
             Text("\(source.issuer) · \(source.scope)").font(.caption)
             Text("Read \(source.researchDate) · \(source.editorialStatus.label)")
                 .font(.caption).foregroundStyle(Color.inkSecondary)
@@ -395,13 +395,15 @@ struct SourceRow: View {
 
 struct NextActionSummary: View {
     let plan: NextActionPlan
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
             Label(plan.primary.title, systemImage: "arrow.right.circle.fill")
-                .font(.title3.weight(.semibold)).foregroundStyle(Color.ink)
+                .labelStyle(typeSize.isAccessibilitySize ? AnyLabelStyle(.titleOnly) : AnyLabelStyle(.titleAndIcon))
+                .font(.title3).bold().foregroundStyle(Color.ink)
             Text(plan.primary.reason)
             if !plan.parallel.isEmpty {
-                Text("At the same time").font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
+                Text("At the same time").font(.subheadline).bold().foregroundStyle(Color.sage)
                 ForEach(plan.parallel, id: \.title) { a in
                     Label(a.title, systemImage: "arrow.triangle.branch").font(.subheadline)
                 }
@@ -411,4 +413,11 @@ struct NextActionSummary: View {
             }
         }
     }
+}
+
+/// Type-erased label style, so a label can drop its icon at accessibility text sizes.
+struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+    init<S: LabelStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }

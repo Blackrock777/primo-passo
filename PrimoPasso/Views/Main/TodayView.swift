@@ -1,12 +1,23 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @State private var selection = MainTabView.initialTab
+
     var body: some View {
-        TabView {
-            Tab("Today", systemImage: "sun.horizon") { TodayView() }
-            Tab("My Journey", systemImage: "map") { JourneyListView() }
-            Tab("Help", systemImage: "person.2") { HelpView() }
+        TabView(selection: $selection) {
+            Tab("Today", systemImage: "sun.horizon", value: 0) { TodayView() }
+            Tab("My Journey", systemImage: "map", value: 1) { JourneyListView() }
+            Tab("Help", systemImage: "person.2", value: 2) { HelpView() }
         }
+    }
+
+    /// Debug-only `-tab N` launch argument, for screenshots.
+    private static var initialTab: Int {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-tab"), i + 1 < args.count, let n = Int(args[i + 1]) { return n }
+        #endif
+        return 0
     }
 }
 
@@ -33,15 +44,26 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                     StoreHealthBanner()
                     if let engine = model.engine {
                         let plan = engine.plan(state: model.personal, clock: model.clock)
-                        NotebookCard {
-                            Text("Your next step").font(.headline).foregroundStyle(Color.sage)
+                        // Hero: the one thing to do next, visually distinct from everything below.
+                        VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                            Text("Your next step".uppercased())
+                                .font(.caption).bold().tracking(0.8)
+                                .foregroundStyle(Color.sage)
                             NextActionSummary(plan: plan)
                             actionLink(plan.primary)
+                                .buttonStyle(PrimaryButtonStyle(tint: .sage))
                         }
+                        .padding(Theme.Spacing.page)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.sage.opacity(0.35), lineWidth: 1.5)
+                        }
+                        .accessibilityElement(children: .contain)
                         if case .scope(let reason) = plan.primary.kind,
                            let msg = model.content?.pack.scopeMessages.first(where: { $0.reason == reason }) {
                             NotebookCard {
@@ -59,14 +81,14 @@ struct TodayView: View {
                             Label("Rehearse the counter moment", systemImage: "theatermasks")
                         }
                     }
-                    .font(.body.weight(.semibold))
+                    .font(.body).bold()
                     appointments
                     NotebookCard {
                         Text("After your visit").font(.headline)
                         Button { recordingVisit = true } label: {
                             Label("What did they ask you to do next?", systemImage: "square.and.pencil")
                         }
-                        .font(.body.weight(.semibold))
+                        .font(.body).bold()
                         if model.personal.instructions.contains(where: { !$0.resolved }) {
                             NavigationLink { InstructionsView() } label: {
                                 Label("Staff instructions you recorded (\(model.personal.instructions.filter { !$0.resolved }.count))",
@@ -127,17 +149,14 @@ struct TodayView: View {
         return NotebookCard {
             Text("Appointments").font(.headline)
             if upcoming.isEmpty {
-                ContentUnavailableView {
-                    Label("No appointments yet", systemImage: "calendar")
-                } description: {
-                    Text("Record one from your official confirmation — this app does not book appointments.")
-                }
-                .foregroundStyle(Color.ink)
+                Label("No appointments yet", systemImage: "calendar").font(.subheadline).bold()
+                Text("Record one from your official confirmation. This app does not book appointments.")
+                    .font(.subheadline).foregroundStyle(Color.inkSecondary)
             }
             ForEach(upcoming) { a in
                 NavigationLink { AppointmentDetailView(appointmentID: a.id) } label: {
                     VStack(alignment: .leading) {
-                        Text(a.title).font(.body.weight(.semibold))
+                        Text(a.title).font(.body).bold()
                         if let d = a.date { Text("\(RomeTime.format(d)) · Italy time").font(.subheadline) }
                     }
                 }
@@ -157,7 +176,7 @@ struct MyCardView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                 if let pack = model.content?.pack {
                     Text("Confirm only what is true. Changes save as you make them, and you can correct them at any time.")
                         .foregroundStyle(Color.inkSecondary)
@@ -192,7 +211,7 @@ struct PersonalRehearsalView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                 if let pack = model.content?.pack, let s = state {
                     Text(pack.rehearsal.setting + " Choose what is true for you. There is no score.")
                         .foregroundStyle(Color.inkSecondary)

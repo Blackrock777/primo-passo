@@ -49,7 +49,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.paper)
             .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -62,7 +62,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.ink)
             .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
             .overlay { Capsule().strokeBorder(Color.ink.opacity(0.25)) }
@@ -75,8 +75,8 @@ struct StatusBadge: View {
     let status: TaskStatus?
     var body: some View {
         Label(status?.label ?? "Not answered", systemImage: status?.symbol ?? "circle.dotted")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8).padding(.vertical, 4)
+            .font(.caption).bold()
+            .padding(.horizontal, Theme.Spacing.small).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.ink)
             .background(Color.ink.opacity(0.08), in: Capsule())
             .accessibilityLabel("Status: \(status?.label ?? "Not answered")")
@@ -86,8 +86,8 @@ struct StatusBadge: View {
 struct DemoLabel: View {
     var body: some View {
         Label("Demo · fictional sample student", systemImage: "theatermasks")
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10).padding(.vertical, 5)
+            .font(.caption).bold()
+            .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)
             .background(Color.terracotta.opacity(0.12), in: .capsule)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)

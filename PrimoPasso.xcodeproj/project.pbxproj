@@ -13,6 +13,7 @@
 		1B505FF1C7BA46109050A703 /* ReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD20EB8BAFD2DD03059FB30 /* ReminderService.swift */; };
 		251E90E696E8137998CD4969 /* StoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F341EE293250BE67233DF83 /* StoryView.swift */; };
 		34FB9E7804A4AD4A9274851D /* JourneyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7345C684A6E54616F57EF4FA /* JourneyViews.swift */; };
+		396770C5EEBBFA8A5E2C23D9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AD2D24A1BFE2173835BE1979 /* Assets.xcassets */; };
 		405F8E1D2D094FD601E2B77D /* SpeechService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4811D9D10DE876A80FA1AB8 /* SpeechService.swift */; };
 		42B4A64F4DF1B28504647361 /* PrimoPassoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C5DE8B35988788E44B7F3F /* PrimoPassoTests.swift */; };
 		5C87F894CB441A81A1A68DE2 /* StateTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B7FC0331AED8F88F5602A7 /* StateTransitions.swift */; };
@@ -68,6 +69,7 @@
 		8F341EE293250BE67233DF83 /* StoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryView.swift; sourceTree = "<group>"; };
 		9DBA794B93FCA61CE133B0B5 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		A0B7FC0331AED8F88F5602A7 /* StateTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateTransitions.swift; sourceTree = "<group>"; };
+		AD2D24A1BFE2173835BE1979 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B1584E7C6A2A09F01593FAE2 /* UserStateModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserStateModels.swift; sourceTree = "<group>"; };
 		B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		C11399FC55C3EB28FB0B62CE /* PrimoPassoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PrimoPassoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -160,6 +162,7 @@
 		9206BD02F8C75C14620C0BAD /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				AD2D24A1BFE2173835BE1979 /* Assets.xcassets */,
 				2534985FB8A010B77602D214 /* content-en.json */,
 				B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */,
 			);
@@ -277,6 +280,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				396770C5EEBBFA8A5E2C23D9 /* Assets.xcassets in Resources */,
 				B9CD04004819FE4B034D28F0 /* Localizable.xcstrings in Resources */,
 				0EF885B9AB96A2EED5DBEF2F /* content-en.json in Resources */,
 			);

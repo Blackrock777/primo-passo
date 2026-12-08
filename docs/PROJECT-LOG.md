@@ -162,3 +162,22 @@ Risks to keep in mind:
 **What you must do:** put the scene in your own words; test on a real iPhone with Apple Intelligence; do the VoiceOver check; review sources yourself.
 
 **Next steps:** Stage 5: app icon, device checks, your wording, content review, then packaging for the Feb 2027 submission window.
+
+---
+
+## 10. Design review + finish (2026-12-08)
+
+**What happened:** another Claude chat used the two design skills to give the app the Liquid Glass look (commit `0c3a7a2`). I reviewed it bluntly: the code was correct, but it only checked one screen and the cleanup was half done.
+
+**What I then fixed:**
+1. **Every spacing number** now comes from one shared design file, so all screens match.
+2. **One text-weight style** (system bold) instead of mixed semibold/medium.
+3. **Glass buttons get a clean backing,** so text no longer shows through muddily.
+4. **Today screen:** "Your next step" is now a big, clear hero card with one green button.
+5. **Empty appointments** are compact again (the big empty view hid the "Record" button).
+6. **App icon:** a student standing on the first step of a staircase, in the app's colours.
+7. **Checked by screenshot:** launch, story, Today (light, dark, huge text), My Journey, Help. 70 tests pass. The glass checker found 0 problems.
+
+**Your decisions:** do you like the icon? Should "Continue" stay light-coloured in dark mode?
+
+**Next:** Stage 5b: real iPhone checks (VoiceOver, airplane mode, Apple Intelligence), your own wording in the scenes, human source review, then packaging.

@@ -154,8 +154,8 @@ struct WorrySection: View {
             case .matched(let id, let method):
                 if let topic = topics.first(where: { $0.id == id }) {
                     NavigationLink { HelpTopicView(topic: topic) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Suggested topic").font(.caption.weight(.semibold)).foregroundStyle(Color.inkSecondary)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                            Text("Suggested topic").font(.caption).bold().foregroundStyle(Color.inkSecondary)
                             Text(topic.title).font(.headline)
                             Text(topic.summary).font(.subheadline).foregroundStyle(Color.inkSecondary)
                         }
@@ -166,7 +166,7 @@ struct WorrySection: View {
                         .font(.footnote).foregroundStyle(Color.inkSecondary)
                 }
             case .noMatch(let note):
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                     if let note { Text(note).font(.footnote).foregroundStyle(Color.inkSecondary) }
                     Text("No single topic fits. Browse the topics below, or save this as a question for a university desk.")
                 }

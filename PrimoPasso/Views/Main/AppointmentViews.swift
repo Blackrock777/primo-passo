@@ -119,7 +119,7 @@ struct AppointmentDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                 if let a = model.personal.appointments.first(where: { $0.id == appointmentID }) {
                     NotebookCard {
                         Text(a.title).font(.title2).bold()
@@ -255,7 +255,7 @@ struct InstructionsView: View {
         List {
             Section {
                 ForEach(model.personal.instructions) { i in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                         Label(i.kind.label, systemImage: i.kind.symbol).font(.headline)
                         if !i.detail.isEmpty { Text(i.detail) }
                         Text("Recorded by you on \(i.recordedOn.day)/\(i.recordedOn.month)/\(i.recordedOn.year)")

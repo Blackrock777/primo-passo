@@ -17,7 +17,7 @@ struct JourneyListView: View {
                     Section {
                         ForEach(JourneyEngine.pilotOrder.compactMap(content.task)) { task in
                             NavigationLink { TaskDetailView(task: task) } label: {
-                                VStack(alignment: .leading, spacing: 6) {
+                                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                                     Label(task.shortTitle, systemImage: task.symbol).font(.headline)
                                     if model.taskAccess == .personal {
                                         HStack {
@@ -31,7 +31,7 @@ struct JourneyListView: View {
                                         Text("Reference").font(.caption).foregroundStyle(Color.inkSecondary)
                                     }
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, Theme.Spacing.tight)
                             }
                         }
                     } header: {
@@ -67,12 +67,12 @@ struct TaskDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                 Text(task.title).font(.title2).bold().accessibilityAddTraits(.isHeader)
                 Text(task.summary).foregroundStyle(Color.inkSecondary)
                 if model.taskAccess == .reference {
                     Label("Reference only — not tracked for your situation.", systemImage: "book.closed")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.terracotta)
+                        .font(.subheadline).bold().foregroundStyle(Color.terracotta)
                 } else {
                     statusPicker
                 }
@@ -108,13 +108,13 @@ struct TaskDetailView: View {
     private var sections: [Section] {
         guard let pack = model.content?.pack else { return [] }
         var out: [Section] = [Section(id: "Why this matters", symbol: "lightbulb", content: AnyView(
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 Text(task.whyItMatters)
                 GlossaryChips(ids: task.glossaryIDs, pack: pack)
             }))]
         if !task.whatToBring.isEmpty {
             out.append(Section(id: "What to bring", symbol: "bag", content: AnyView(
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                     ForEach(task.whatToBring) { item in
                         ChecklistRow(item: item, state: JourneyEngine.has(item, taskID: task.id, in: model.personal),
                                      showPoliToNote: isPoliTO, editable: editable) { have in
@@ -129,7 +129,7 @@ struct TaskDetailView: View {
         }
         let steps = task.whatToDo.filter { isPoliTO || !$0.isPoliToOnly }
         out.append(Section(id: "What to do", symbol: "list.number", content: AnyView(
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, step in Text("\(i + 1). \(step.text)") }
                 if !isPoliTO && task.whatToDo.contains(where: \.isPoliToOnly) {
                     Text("Some university-specific steps are shown only to PoliTO students.")
@@ -144,7 +144,7 @@ struct TaskDetailView: View {
         out.append(Section(id: "Who can help", symbol: "person.2", content: AnyView(
             NavigationLink("See who can help with this") { TaskSupportView(taskID: task.id) })))
         out.append(Section(id: "Source and review date", symbol: "doc.text.magnifyingglass", content: AnyView(
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                 ForEach(model.content?.sources(task.sourceIDs) ?? []) { SourceRow(source: $0) }
             })))
         return out
@@ -176,7 +176,7 @@ struct TaskSupportView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                 if let content = model.content, let task = content.task(taskID) {
                     Text("Who can help with: \(task.shortTitle)").font(.title2).bold()
                     let resources = content.resources(task.resourceIDs, for: model.personal.profile)

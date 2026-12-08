@@ -45,3 +45,9 @@ See `docs/` for stage notes, the AI-assistance log and the content-review checkl
 - The large card can **speak** with a built-in voice.
 
 See `docs/STAGES.md` and `docs/RESEARCH-WINNERS.md`.
+
+## Design (Stage 5a)
+- Built with the **swiftui-pro** (Paul Hudson) and **liquid-glass** agent skills as review guides.
+- Glass only on floating controls; paper cards stay solid. Shared `Theme.Spacing` / `Theme.Radius`.
+- App icon: a student on the first step of a staircase. Regenerate with `swift tools/make-icon.swift <out.png>`.
+- Debug screenshot flags: `-demoChapter N`, `-openJourney`, `-tab N`.

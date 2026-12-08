@@ -35,13 +35,13 @@ struct LaunchView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.large) {
                 Spacer(minLength: 24)
                 ArrivalIllustration()
                     .frame(height: 140)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                     Text("Primo Passo")
                         .font(.largeTitle)
                         .bold()
@@ -51,7 +51,7 @@ struct LaunchView: View {
                         .foregroundStyle(Color.inkSecondary)
                 }
                 Text("Rehearse the moment. Leave with your next move.")
-                    .font(.title3.weight(.semibold))
+                    .font(.title3).bold()
                 Text("Explain your situation, prepare for an office visit, and find people who can help. Works offline.")
                     .font(.body)
             }
@@ -61,6 +61,7 @@ struct LaunchView: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaBar(edge: .bottom) { actions }
+        .scrollEdgeEffectStyle(.hard, for: .bottom)
     }
 
     /// Functional layer: the two entry points float as glass above the page.

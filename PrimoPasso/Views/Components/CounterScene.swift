@@ -70,9 +70,9 @@ struct SpeechBubble: View {
     var tint: Color = .ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(speaker).font(.caption.weight(.semibold)).foregroundStyle(Color.inkSecondary)
-            Text(text).font(.title3.weight(.semibold)).foregroundStyle(tint)
+        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+            Text(speaker).font(.caption).bold().foregroundStyle(Color.inkSecondary)
+            Text(text).font(.title3).bold().foregroundStyle(tint)
         }
         .padding(Theme.Spacing.regular)
         .frame(maxWidth: .infinity, alignment: .leading)
