@@ -1,7 +1,7 @@
 # Primo Passo — Project Log
 
 **Your first steps in Italy.** Swift Student Challenge 2027 app.
-Last updated: 2026-12-08
+Last updated: 2026-12-08 (Stage 3)
 
 - **Local project:** `~/primo-passo`
 - **GitHub (private):** https://github.com/Blackrock777/primo-passo
@@ -27,8 +27,8 @@ The demo must take about 3 minutes and work in airplane mode, with no login, ana
 |---|---|---|
 | 1 | Check the repo and toolchain; create the project | ✅ Done |
 | 2 | Full 3-minute English demo story + deterministic next-action engine | ✅ Done, 28/28 tests pass |
-| 3 | Personal mode: appointments editor, ReminderService (UserNotifications), full support directory | ⏳ Next (onboarding form + persistence already started) |
-| 4 | Accessibility and offline/error checks, then the optional on-device Foundation Models help classifier | ⏳ |
+| 3 | Codex review fixes, plus the core experience: rehearsal, personal card, After the visit, appointments + reminders, contextual support | ✅ Done locally, 61/61 tests pass (**not pushed**; see section 8) |
+| 4 | Device checks (VoiceOver, Reduce Motion, airplane mode, notifications), human content review, then the optional Foundation Models classifier | ⏳ Next |
 | 5 | Packaging instructions, credits, AI-assistance log, content-review checklist | ⏳ (log + checklist already started in `docs/`) |
 
 ## 3. What was built in Stage 1–2
@@ -103,3 +103,43 @@ Risks to keep in mind:
 - Translating the card into Italian conflicts with the "all content in English" rule. Keep it for the public release unless Apple clarifies.
 - Foundation Models may be unavailable on the judging device, so every AI feature needs an authored fallback.
 - Keep the demo to 3 minutes. Each idea must replace something, not just add to it.
+
+---
+
+## 8. Stage 3 (2026-12-08): "Rehearse the moment. Leave with your next move."
+
+**Input:** Codex reviewed `c2977b8` and wrote a Stage 3 brief, which you pasted in. Following that brief, the work is **committed locally and not pushed**. Say "push" when you want it on GitHub.
+
+**What changed:**
+- **Trust fixes (all 10 review findings):**
+  - Newer-format data is locked, never overwritten.
+  - Out-of-scope students see reference-only steps.
+  - Card facts are yes / no / not sure, and "not sure" is never treated as "no".
+  - One source of truth for progress.
+  - Honest save and delete errors.
+  - No crash on duplicate IDs.
+  - PoliTO-only services need an explicit PoliTO answer.
+  - Every next action opens something.
+  - Dates are always in English.
+  - Content corrected against the live sources.
+- **Rehearse the counter:** an authored scene based on your experience (labelled as a scenario, not a transcript). It covers 4 answers to "Do you have your residence permit?", a branch for "I don't know which document you mean", a missing-receipt branch, and asking staff to write down the next step. No score.
+- **My situation card in personal mode:** includes "Why this sentence?" and a large-text mode.
+- **Glossary inside the flows:** permit vs application vs receipt, Questura, marca da bollo and others. Plus a "One step at a time" reading mode.
+- **After the visit:** "What did they ask you to do next?" records staff instructions (kept separate from the app's guidance) and turns them into the next action.
+- **Appointments:** record, edit and delete; reminders ask permission only when chosen; denial still keeps in-app reminders; times use Italy time, including daylight-saving edge cases.
+- **Support:** why each service helps, official contact emails with their source, "Needs internet" labels. PISA still has no invented contact.
+- **Demo re-paced:** moment 15s → words 40s → rehearse 40s → prepare 30s → support 25s → next move 15s.
+
+**What you must do yourself:**
+1. Rewrite the rehearsal lines in your own words (`rehearsal` in `content-en.json`)
+2. Human-review each source, then set it to `reviewedByAuthor`
+3. Resolve the fee discrepancy (Polizia lists €40/€50; PoliTO lists €70.46 + €30 + €16)
+4. VoiceOver, Reduce Motion and airplane-mode checks on a real device
+5. Write your essays yourself
+
+**Next steps:**
+- Push Stage 3 to GitHub (on your word)
+- Stage 4: device accessibility pass, then optionally the on-device Foundation Models "What's worrying you?" topic picker, with a manual fallback
+- Packaging for 8–28 Feb 2027
+
+**Test the 3-minute demo:** launch → "Explore the story" → read the moment, then Begin → set Sam's facts and tap "Why this sentence?" → Rehearse: choose "I am unsure", then "I have a receipt", then "No, I did not bring it" → "Use these answers in the card" → Prepare: mark the form Missing and the passport Missing, and watch it leave the card → reveal "same time" → Support: save a PISA question and record the sample appointment → Your next move.

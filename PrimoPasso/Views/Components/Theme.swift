@@ -62,14 +62,14 @@ struct SecondaryButtonStyle: ButtonStyle {
 }
 
 struct StatusBadge: View {
-    let status: TaskStatus
+    let status: TaskStatus?
     var body: some View {
-        Label(status.label, systemImage: status.symbol)
+        Label(status?.label ?? "Not answered", systemImage: status?.symbol ?? "circle.dotted")
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8).padding(.vertical, 4)
             .foregroundStyle(Color.ink)
             .background(Color.ink.opacity(0.08), in: Capsule())
-            .accessibilityLabel("Status: \(status.label)")
+            .accessibilityLabel("Status: \(status?.label ?? "Not answered")")
     }
 }
 
@@ -79,7 +79,8 @@ struct DemoLabel: View {
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 10).padding(.vertical, 5)
             .foregroundStyle(Color.terracotta)
-            .background(Color.terracotta.opacity(0.12), in: Capsule())
+            .background(Color.terracotta.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityLabel("Demo mode with a fictional sample student. Nothing here changes your own journey.")
     }
 }

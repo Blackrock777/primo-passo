@@ -18,6 +18,15 @@ struct RootView: View {
             }
         }
         .background(Color.paper.ignoresSafeArea())
+        .alert(model.notice?.title ?? "", isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })) {
+            Button("OK") { model.notice = nil }
+        } message: {
+            Text(model.notice?.message ?? "")
+        }
+        .task {
+            // Remove orphaned or duplicate pending reminders left from a previous run.
+            if model.canWrite { await model.reminders.reconcile(model.personal.appointments) }
+        }
     }
 }
 
@@ -40,7 +49,9 @@ struct LaunchView: View {
                         .font(.title3)
                         .foregroundStyle(Color.inkSecondary)
                 }
-                Text("Understand your next step, prepare what to bring and say, and find people who can help. Works offline.")
+                Text("Rehearse the moment. Leave with your next move.")
+                    .font(.title3.weight(.semibold))
+                Text("Explain your situation, prepare for an office visit, and find people who can help. Works offline.")
                     .font(.body)
                 VStack(spacing: 12) {
                     Button { model.startStory() } label: {

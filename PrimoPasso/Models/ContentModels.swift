@@ -3,8 +3,17 @@ import Foundation
 // Editorial content: authored, bundled, read-only. Never mixed with user state.
 
 enum EditorialStatus: String, Codable, Sendable {
-    case reviewed       // checked against the source on the research date
-    case needsReview    // drafted, not yet re-checked
+    case reviewedByAuthor    // a person checked it against the source
+    case checkedByAssistant  // an AI assistant compared it with the live source; awaiting human review
+    case needsReview         // not re-checked in the latest pass
+
+    var label: String {
+        switch self {
+        case .reviewedByAuthor: "Reviewed"
+        case .checkedByAssistant: "Checked by AI assistant, awaiting human review"
+        case .needsReview: "Needs review"
+        }
+    }
 }
 
 struct SourceRecord: Codable, Identifiable, Hashable, Sendable {
@@ -27,10 +36,12 @@ struct ChecklistItem: Codable, Identifiable, Hashable, Sendable {
     /// The preparation / help action shown when the student does not have this yet.
     let ifMissing: String
     let optional: Bool?
-    let poliToOnly: Bool?
+    /// Links the item to a shared document fact, so the checklist and the situation card cannot disagree.
+    let documentID: String?
+    /// Extra detail shown only to PoliTO students. The requirement itself applies to everyone.
+    let poliToNote: String?
 
     var isOptional: Bool { optional ?? false }
-    var isPoliToOnly: Bool { poliToOnly ?? false }
 }
 
 struct TaskStep: Codable, Hashable, Sendable {
@@ -64,6 +75,7 @@ struct JourneyTask: Codable, Identifiable, Hashable, Sendable {
     let costNote: String?
     let sourceIDs: [String]
     let resourceIDs: [String]
+    let glossaryIDs: [String]
 }
 
 enum ResourceKind: String, Codable, Sendable {
@@ -77,8 +89,19 @@ enum Provenance: String, Codable, Sendable {
 }
 
 enum ContactVerification: String, Codable, Sendable {
-    case viaOfficialPage   // contact details live on the cited official page
-    case toBeConfirmed     // no verified current channel in this app
+    case listedOnOfficialPage  // contact details come from the cited official page
+    case toBeConfirmed         // no verified current channel in this app
+}
+
+struct ContactDetail: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable { case email, address, web }
+    let label: String
+    let value: String
+    let kind: Kind
+    let sourceID: String
+
+    /// Sending an email or opening a booking page needs a connection; an address does not.
+    var requiresInternet: Bool { kind != .address }
 }
 
 struct SupportResource: Codable, Identifiable, Hashable, Sendable {
@@ -86,10 +109,12 @@ struct SupportResource: Codable, Identifiable, Hashable, Sendable {
     let name: String
     let kind: ResourceKind
     let summary: String
+    let whyItHelps: String
     let offers: [String]
     let provenance: Provenance
     let contactVerification: ContactVerification
     let contactNote: String
+    let contacts: [ContactDetail]
     let sourceIDs: [String]
     let poliToOnly: Bool
     let suggestedQuestions: [String]
@@ -104,6 +129,16 @@ struct HelpTopic: Codable, Identifiable, Hashable, Sendable {
     let resourceIDs: [String]
 }
 
+struct GlossaryTerm: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let term: String
+    /// Plain-language English explanation written by the app's author.
+    let plain: String
+    let detail: String?
+    /// Related sources (the explanation itself is editorial).
+    let sourceIDs: [String]
+}
+
 struct ScopeMessage: Codable, Hashable, Sendable {
     let reason: ScopeReason
     let title: String
@@ -113,18 +148,71 @@ struct ScopeMessage: Codable, Hashable, Sendable {
 
 struct DocumentOption: Codable, Identifiable, Hashable, Sendable {
     let id: String
+    /// Used inside the situation-card sentence, e.g. "my passport".
     let label: String
+    /// Used in lists and controls, e.g. "Passport".
+    let title: String
 }
 
 struct PhraseLibrary: Codable, Hashable, Sendable {
     let newlyArrived: String
     let firstTaxCode: String
+    let permitSubmitted: String
+    let permitNotApplied: String
     let permitNotIssued: String
-    let permitSubmittedNotIssued: String
+    let permitIssued: String
     let documentsIntro: String
     let closingQuestion: String
     let writeDownRequest: String
     let documents: [DocumentOption]
+}
+
+/// Facts a rehearsal choice can propose. Applied to the card only when the student confirms.
+struct FactPatch: Codable, Hashable, Sendable {
+    var permitApplicationSubmitted: Bool?
+    var permitIssued: Bool?
+    var documentID: String?
+    var documentHave: Bool?
+
+    func merged(with other: FactPatch?) -> FactPatch {
+        guard let other else { return self }
+        var m = self
+        if let v = other.permitApplicationSubmitted { m.permitApplicationSubmitted = v }
+        if let v = other.permitIssued { m.permitIssued = v }
+        if let d = other.documentID { m.documentID = d; m.documentHave = other.documentHave }
+        return m
+    }
+
+    var isEmpty: Bool { permitApplicationSubmitted == nil && permitIssued == nil && documentID == nil }
+}
+
+struct RehearsalChoice: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let label: String
+    let next: String
+    let patch: FactPatch?
+}
+
+struct RehearsalNode: Codable, Identifiable, Hashable, Sendable {
+    enum Speaker: String, Codable, Sendable { case staff, student, guide }
+    let id: String
+    let speaker: Speaker
+    let text: String
+    let note: String?
+    let glossaryIDs: [String]
+    let isEnd: Bool?
+    let choices: [RehearsalChoice]
+
+    var ends: Bool { isEnd ?? false }
+}
+
+struct RehearsalScene: Codable, Hashable, Sendable {
+    let disclaimer: String
+    let setting: String
+    let startNodeID: String
+    let nodes: [RehearsalNode]
+
+    func node(_ id: String) -> RehearsalNode? { nodes.first { $0.id == id } }
 }
 
 struct StoryContent: Codable, Hashable, Sendable {
@@ -139,17 +227,24 @@ struct StoryContent: Codable, Hashable, Sendable {
 }
 
 struct ContentPack: Codable, Sendable {
-    static let supportedSchemaVersion = 1
+    static let supportedSchemaVersion = 2
 
     let schemaVersion: Int
     let contentVersion: String
     let locale: String
     let researchDate: String
     let sources: [SourceRecord]
+    let glossary: [GlossaryTerm]
     let tasks: [JourneyTask]
     let resources: [SupportResource]
     let helpTopics: [HelpTopic]
     let scopeMessages: [ScopeMessage]
     let phrases: PhraseLibrary
+    let rehearsal: RehearsalScene
     let story: StoryContent
+
+    func task(_ id: String) -> JourneyTask? { tasks.first { $0.id == id } }
+    func term(_ id: String) -> GlossaryTerm? { glossary.first { $0.id == id } }
+    func source(_ id: String) -> SourceRecord? { sources.first { $0.id == id } }
+    func document(_ id: String) -> DocumentOption? { phrases.documents.first { $0.id == id } }
 }

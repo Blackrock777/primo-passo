@@ -1,7 +1,14 @@
 import Foundation
 
 enum StoreError: Error, Equatable {
+    /// The file was written by a newer version of the app. It is left untouched.
     case newerSchema(Int)
+    /// The file could not be read. It was moved aside (not deleted) to the named backup.
+    case recoveredFromUnreadableFile(backupName: String)
+    /// The file could not be read and could not be moved aside either. Nothing was changed.
+    case backupFailed(String)
+    case writeFailed(String)
+    case deleteFailed(String)
 }
 
 /// A small persistence boundary. Personal and demo state each get their own store instance,
@@ -9,14 +16,18 @@ enum StoreError: Error, Equatable {
 protocol StateStore: AnyObject, Sendable {
     func load() throws -> JourneyState
     func save(_ state: JourneyState) throws
+    /// Deletes the saved state and any recovery copies the app made.
     func deleteAll() throws
+    /// Moves the current file aside, keeping its bytes, so a fresh start cannot overwrite it.
+    func preserveCurrentFile(reason: String) throws -> String?
 }
 
 /// Why a Codable file and not SwiftData: the state is one small document that is always read
-/// and written whole; an atomic JSON file is easy to inspect, test, version and delete.
+/// and written whole; an atomic JSON file is easy to inspect, test, version, back up and delete.
 final class FileStateStore: StateStore, @unchecked Sendable {
     let url: URL
     private let lock = NSLock()
+    private let fm = FileManager.default
 
     init(url: URL) { self.url = url }
 
@@ -26,39 +37,73 @@ final class FileStateStore: StateStore, @unchecked Sendable {
         return FileStateStore(url: dir.appendingPathComponent("personal-state.json"))
     }
 
+    private var stem: String { url.deletingPathExtension().lastPathComponent }
+
+    /// App-owned recovery files: "<stem>.<reason>-<timestamp>-<uuid>.json".
+    func recoveryFiles() -> [URL] {
+        let dir = url.deletingLastPathComponent()
+        let names = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasPrefix(stem + ".") && $0 != url.lastPathComponent }
+            .map { dir.appendingPathComponent($0) }
+    }
+
     func load() throws -> JourneyState {
         lock.lock(); defer { lock.unlock() }
-        guard FileManager.default.fileExists(atPath: url.path) else { return JourneyState() }
-        let data = try Data(contentsOf: url)
+        guard fm.fileExists(atPath: url.path) else { return JourneyState() }
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch { throw StoreError.backupFailed("Could not read the saved file: \(error.localizedDescription)") }
         do {
             return try StateMigrator.migrate(data)
-        } catch StoreError.newerSchema(let v) {
-            throw StoreError.newerSchema(v)   // never overwrite data written by a newer app
+        } catch let e as StoreError {
+            throw e   // newer schema: never touch the file
         } catch {
-            // Unreadable file: keep a backup instead of destroying it, then start fresh.
-            let backup = url.deletingPathExtension().appendingPathExtension("corrupt-\(Int(Date().timeIntervalSince1970)).json")
-            try? FileManager.default.moveItem(at: url, to: backup)
-            return JourneyState()
+            let name = try moveAside(reason: "unreadable")
+            throw StoreError.recoveredFromUnreadableFile(backupName: name)
         }
     }
 
     func save(_ state: JourneyState) throws {
         lock.lock(); defer { lock.unlock() }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        var options: Data.WritingOptions = [.atomic]
-        #if os(iOS)
-        options.insert(.completeFileProtectionUntilFirstUserAuthentication)
-        #endif
-        try encoder.encode(state).write(to: url, options: options)
+        do {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            var options: Data.WritingOptions = [.atomic]
+            #if os(iOS)
+            options.insert(.completeFileProtectionUntilFirstUserAuthentication)
+            #endif
+            try encoder.encode(state).write(to: url, options: options)
+        } catch {
+            throw StoreError.writeFailed(error.localizedDescription)
+        }
     }
 
     func deleteAll() throws {
         lock.lock(); defer { lock.unlock() }
-        if FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
+        do {
+            for file in recoveryFiles() { try fm.removeItem(at: file) }
+            if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+        } catch {
+            throw StoreError.deleteFailed(error.localizedDescription)
         }
+    }
+
+    func preserveCurrentFile(reason: String) throws -> String? {
+        lock.lock(); defer { lock.unlock() }
+        guard fm.fileExists(atPath: url.path) else { return nil }
+        return try moveAside(reason: reason)
+    }
+
+    /// Unique name every time, so two recoveries in the same second never collide.
+    private func moveAside(reason: String) throws -> String {
+        let stamp = Int(Date().timeIntervalSince1970)
+        let name = "\(stem).\(reason)-\(stamp)-\(UUID().uuidString.prefix(8)).json"
+        do {
+            try fm.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
+        } catch {
+            throw StoreError.backupFailed(error.localizedDescription)
+        }
+        return name
     }
 }
 
@@ -72,7 +117,10 @@ final class InMemoryStateStore: StateStore, @unchecked Sendable {
     func load() throws -> JourneyState { lock.lock(); defer { lock.unlock() }; return state }
     func save(_ s: JourneyState) throws { lock.lock(); defer { lock.unlock() }; state = s; saveCount += 1 }
     func deleteAll() throws { lock.lock(); defer { lock.unlock() }; state = JourneyState() }
+    func preserveCurrentFile(reason: String) throws -> String? { nil }
 }
+
+// MARK: - Migration
 
 enum StateMigrator {
     private struct Envelope: Decodable { let schemaVersion: Int? }
@@ -80,9 +128,66 @@ enum StateMigrator {
     static func migrate(_ data: Data) throws -> JourneyState {
         let version = (try JSONDecoder().decode(Envelope.self, from: data)).schemaVersion ?? 1
         if version > JourneyState.currentSchemaVersion { throw StoreError.newerSchema(version) }
-        // Future: step-by-step upgrades, e.g. `if version == 1 { data = upgrade1to2(data) }`.
-        var state = try JSONDecoder().decode(JourneyState.self, from: data)
+        var state: JourneyState
+        if version < 2 {
+            state = try migrateV1(data)
+        } else {
+            state = try JSONDecoder().decode(JourneyState.self, from: data)
+        }
         state.schemaVersion = JourneyState.currentSchemaVersion
         return state
+    }
+
+    /// v1 kept progress answers inside the profile and could not tell "unanswered" from "not started".
+    private struct V1: Decodable {
+        struct Profile: Decodable {
+            var city: City?; var institution: Institution?; var situation: Situation?
+            var stayLength: StayLength?; var arrivalDay: CalendarDay?
+            var hasOfficialTaxCode: Bool?; var permitStage: String?; var healthCover: String?; var accommodation: String?
+        }
+        struct Progress: Decodable { var status: TaskStatus; var checklist: [String: Bool]? }
+        var profile: Profile?
+        var progress: [String: Progress]?
+        var appointments: [Appointment]?
+        var savedQuestions: [SavedQuestion]?
+    }
+
+    static func migrateV1(_ data: Data) throws -> JourneyState {
+        let old = try JSONDecoder().decode(V1.self, from: data)
+        var s = JourneyState()
+        let p = old.profile
+        s.profile = StudentProfile(city: p?.city, institution: p?.institution, situation: p?.situation,
+                                   stayLength: p?.stayLength, arrivalDay: p?.arrivalDay)
+        func set(_ id: String, _ status: TaskStatus) { s.progress[id, default: TaskProgress()].status = status }
+
+        if p?.hasOfficialTaxCode == true { set("tax-code", .completed); s.facts.firstTaxCodeRequest = false }
+        switch p?.permitStage {
+        case "notStarted": set("permit-prepare", .notStarted); s.facts.permitApplicationSubmitted = false
+        case "preparingKit": set("permit-prepare", .preparing); s.facts.permitApplicationSubmitted = false
+        case "submitted": set("permit-prepare", .completed); set("permit-submit", .submitted); s.facts.permitApplicationSubmitted = true
+        case "fingerprintingAttended":
+            set("permit-prepare", .completed); set("permit-submit", .completed); set("questura-fingerprinting", .waiting)
+            s.facts.permitApplicationSubmitted = true
+        default: break
+        }
+        switch p?.healthCover {
+        case "haveEvidence": set("health-cover", .completed)
+        case "preparing": set("health-cover", .preparing)
+        case "none": set("health-cover", .notStarted)
+        default: break
+        }
+        switch p?.accommodation {
+        case "secured": set("housing", .completed)
+        case "searching": set("housing", .preparing)
+        default: break
+        }
+        // v1 wrote .notStarted as a default, so it means "unanswered". Other explicit statuses win.
+        for (id, prog) in old.progress ?? [:] {
+            if prog.status != .notStarted { set(id, prog.status) }
+            if let c = prog.checklist, !c.isEmpty { s.progress[id, default: TaskProgress()].checklist = c }
+        }
+        s.appointments = old.appointments ?? []
+        s.savedQuestions = old.savedQuestions ?? []
+        return s
     }
 }

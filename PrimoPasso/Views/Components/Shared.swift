@@ -1,0 +1,391 @@
+import SwiftUI
+
+// MARK: - Situation card
+
+struct SituationCardView: View {
+    let card: PhraseCard
+    @State private var showWhy = false
+
+    var body: some View {
+        NotebookCard {
+            Label("Situation card", systemImage: "text.bubble").font(.headline).foregroundStyle(Color.sage)
+            if card.assertionCount == 0 {
+                Text("Confirm at least one fact to add it to your card.")
+                    .font(.subheadline).foregroundStyle(Color.inkSecondary)
+            }
+            ForEach(card.sentences) { s in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(s.text).font(.title3)
+                    if showWhy {
+                        Label(s.because, systemImage: "info.circle")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Divider()
+            Text(card.followUp).font(.body.weight(.semibold))
+            Button(showWhy ? "Hide why" : "Why this sentence?") { withAnimation { showWhy.toggle() } }
+                .font(.subheadline.weight(.semibold))
+            Text("Written by the app's author, not generated. It explains your situation; it does not decide eligibility, and staff may still need an interpreter or other help.")
+                .font(.footnote).foregroundStyle(Color.inkSecondary)
+        }
+    }
+}
+
+struct LargeCardView: View {
+    let card: PhraseCard
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    ForEach(card.sentences) { Text($0.text).font(.system(.largeTitle, weight: .semibold)) }
+                    Text(card.followUp).font(.system(.title, weight: .bold)).foregroundStyle(Color.sage)
+                }
+                .foregroundStyle(Color.ink)
+                .padding(28)
+            }
+            .background(Color.paper.ignoresSafeArea())
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+// MARK: - Facts editor (tri-state: unknown is never "no")
+
+struct TriStateRow: View {
+    let title: String
+    let yes: String
+    let no: String
+    @Binding var value: Bool?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.body.weight(.medium))
+            Picker(title, selection: $value) {
+                Text(yes).tag(Bool?.some(true))
+                Text(no).tag(Bool?.some(false))
+                Text("Not sure").tag(Bool?.none)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityLabel(title)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct FactsEditor: View {
+    @Binding var facts: SituationFacts
+    let library: PhraseLibrary
+    var studentName: String? = nil
+
+    var body: some View {
+        NotebookCard {
+            Text(studentName.map { "What is true for \($0)?" } ?? "What is true for you?").font(.headline)
+            TriStateRow(title: "Newly arrived international student", yes: "Yes", no: "No", value: $facts.newlyArrived)
+            TriStateRow(title: "Requesting a first Italian tax code", yes: "Yes", no: "No", value: $facts.firstTaxCodeRequest)
+            TriStateRow(title: "Residence-permit application submitted", yes: "Submitted", no: "Not yet", value: $facts.permitApplicationSubmitted)
+            TriStateRow(title: "Residence permit issued", yes: "Issued", no: "Not yet", value: $facts.permitIssued)
+            Text("\"Not sure\" adds nothing to the card. Submitting an application is not the same as having the permit.")
+                .font(.footnote).foregroundStyle(Color.inkSecondary)
+        }
+        NotebookCard {
+            Text("Documents with you").font(.headline)
+            ForEach(library.documents) { doc in
+                TriStateRow(title: doc.title, yes: "Have it", no: "Missing",
+                            value: Binding(get: { facts.documents[doc.id] }, set: { facts.documents[doc.id] = $0 }))
+            }
+        }
+    }
+}
+
+// MARK: - Checklist
+
+struct ChecklistRow: View {
+    let item: ChecklistItem
+    let state: Bool?
+    var showPoliToNote = false
+    var editable = true
+    let set: (Bool?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: state == true ? "checkmark.circle.fill" : state == false ? "exclamationmark.circle" : "circle")
+                    .foregroundStyle(state == true ? Color.sage : state == false ? Color.terracotta : Color.inkSecondary)
+                    .accessibilityHidden(true)
+                Text(item.title + (item.isOptional ? " (optional)" : "")).font(.body.weight(.medium))
+            }
+            if let d = item.detail { Text(d).font(.footnote).foregroundStyle(Color.inkSecondary) }
+            if showPoliToNote, let n = item.poliToNote {
+                Label(n, systemImage: "building.columns").font(.footnote).foregroundStyle(Color.inkSecondary)
+            }
+            if editable {
+                HStack(spacing: 8) {
+                    choice("Have it", selected: state == true) { set(state == true ? nil : true) }
+                    choice("Missing", selected: state == false) { set(state == false ? nil : false) }
+                }
+            }
+            if state == false {
+                Label(item.ifMissing, systemImage: "arrow.turn.down.right")
+                    .font(.subheadline).foregroundStyle(Color.terracotta)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(item.title). \(state == true ? "Have it" : state == false ? "Missing" : "Not answered")")
+    }
+
+    private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: selected ? "checkmark" : "circle.dashed")
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .foregroundStyle(selected ? Color.paper : Color.ink)
+                .background(selected ? Color.ink : Color.ink.opacity(0.07), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(selected ? "Tap again to clear" : "")
+    }
+}
+
+// MARK: - Glossary (contextual)
+
+struct GlossaryChips: View {
+    let ids: [String]
+    let pack: ContentPack
+    @State private var shown: GlossaryTerm?
+
+    var body: some View {
+        let terms = ids.compactMap(pack.term)
+        if !terms.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(terms) { t in
+                    Button { shown = t } label: {
+                        Label("What is \"\(t.term)\"?", systemImage: "character.book.closed")
+                            .font(.subheadline).multilineTextAlignment(.leading)
+                    }
+                }
+            }
+            .sheet(item: $shown) { t in GlossaryCardView(term: t, sources: t.sourceIDs.compactMap(pack.source)) }
+        }
+    }
+}
+
+struct GlossaryCardView: View {
+    let term: GlossaryTerm
+    let sources: [SourceRecord]
+    @Environment(\.dismiss) private var dismiss
+    @State private var more = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(term.term).font(.title2.weight(.bold))
+                    Text(term.plain).font(.title3)
+                    if let d = term.detail {
+                        DisclosureGroup("More detail", isExpanded: $more) { Text(d).padding(.top, 4) }
+                    }
+                    Text("Plain-language explanation written for Primo Passo.")
+                        .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    ForEach(sources) { SourceRow(source: $0) }
+                }
+                .foregroundStyle(Color.ink)
+                .padding(24)
+            }
+            .background(Color.paper.ignoresSafeArea())
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+// MARK: - Rehearsal
+
+struct RehearsalView: View {
+    let pack: ContentPack
+    let state: RehearsalState
+    let factsApplied: Bool
+    let choose: (String) -> Void
+    let back: () -> Void
+    let restart: () -> Void
+    let applyFacts: () -> Void
+
+    private var scene: RehearsalScene { pack.rehearsal }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(scene.disclaimer, systemImage: "theatermasks")
+                .font(.footnote).foregroundStyle(Color.inkSecondary)
+            if let node = scene.node(state.nodeID) {
+                bubble(node)
+                    .id(node.id)
+                    .accessibilityAddTraits(.isHeader)
+                GlossaryChips(ids: node.glossaryIDs, pack: pack)
+                if node.ends {
+                    ending
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(node.choices) { c in
+                            Button { choose(c.id) } label: { Text(c.label).multilineTextAlignment(.center) }
+                                .buttonStyle(SecondaryButtonStyle())
+                        }
+                    }
+                }
+                HStack {
+                    if !state.history.isEmpty {
+                        Button("Previous exchange", systemImage: "arrow.uturn.backward", action: back)
+                    }
+                    Spacer()
+                    if node.ends || !state.history.isEmpty {
+                        Button("Start again", systemImage: "arrow.counterclockwise", action: restart)
+                    }
+                }
+                .font(.subheadline)
+            }
+        }
+    }
+
+    private func bubble(_ node: RehearsalNode) -> some View {
+        let (who, symbol): (String, String) = switch node.speaker {
+        case .staff: ("Office staff", "person.crop.square")
+        case .student: ("You could say", "person.wave.2")
+        case .guide: ("Primo Passo", "lightbulb")
+        }
+        return NotebookCard {
+            Label(who, systemImage: symbol).font(.subheadline.weight(.semibold))
+                .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
+            Text(node.text).font(node.speaker == .guide ? .body : .title3)
+            if let note = node.note {
+                Label(note, systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.inkSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder private var ending: some View {
+        let p = state.proposed
+        let lines = Self.describe(p, pack: pack)
+        NotebookCard {
+            Text("What you explained").font(.headline)
+            if lines.isEmpty {
+                Text("You asked staff to identify the document and write down the next step. Nothing new was added to your card.")
+            } else {
+                ForEach(lines, id: \.self) { Label($0, systemImage: "checkmark") }
+                if factsApplied {
+                    Label("Added to the situation card.", systemImage: "checkmark.seal").foregroundStyle(Color.sage)
+                } else {
+                    Button("Use these answers in the card", action: applyFacts)
+                        .buttonStyle(PrimaryButtonStyle(tint: .sage))
+                    Text("Only if they are true. You can change them later.").font(.footnote).foregroundStyle(Color.inkSecondary)
+                }
+            }
+        }
+    }
+
+    static func describe(_ p: FactPatch, pack: ContentPack) -> [String] {
+        var out: [String] = []
+        if p.permitIssued == true { out.append("You have a residence permit.") }
+        if p.permitApplicationSubmitted == true { out.append("You submitted a permit application.") }
+        if p.permitApplicationSubmitted == false { out.append("You have not applied for a permit yet.") }
+        if let d = p.documentID, let doc = pack.document(d), let have = p.documentHave {
+            out.append(have ? "You have \(doc.label)." : "\(doc.title) is not with you today.")
+        }
+        return out
+    }
+}
+
+// MARK: - Support
+
+struct ResourceCard: View {
+    let resource: SupportResource
+    let sources: [SourceRecord]
+    var onSaveQuestion: ((String) -> Void)?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        NotebookCard {
+            Text(resource.name).font(.headline)
+            Label(provenanceText, systemImage: "checkmark.seal").font(.caption.weight(.semibold)).foregroundStyle(Color.sage)
+            Text(resource.summary)
+            Label(resource.whyItHelps, systemImage: "hand.thumbsup").font(.subheadline)
+            ForEach(resource.contacts, id: \.value) { c in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(c.label): \(c.value)").font(.subheadline).textSelection(.enabled)
+                    HStack(spacing: 10) {
+                        if c.requiresInternet {
+                            Label("Needs internet", systemImage: "wifi").font(.caption).foregroundStyle(Color.inkSecondary)
+                        }
+                        if c.kind == .email, let url = URL(string: "mailto:\(c.value)") {
+                            Button("Write email") { openURL(url) }.font(.caption.weight(.semibold))
+                        }
+                    }
+                }
+            }
+            Label(resource.contactNote, systemImage: resource.contactVerification == .toBeConfirmed ? "questionmark.circle" : "doc.text")
+                .font(.footnote)
+            ForEach(sources) { s in
+                Text("Source: \(s.title) — \(s.issuer). Read \(s.researchDate).")
+                    .font(.caption).foregroundStyle(Color.inkSecondary)
+            }
+            if let onSaveQuestion {
+                Text("A question to ask").font(.subheadline.weight(.semibold))
+                ForEach(resource.suggestedQuestions, id: \.self) { q in
+                    Button { onSaveQuestion(q) } label: {
+                        Label(q, systemImage: "bookmark").font(.subheadline).multilineTextAlignment(.leading)
+                    }
+                    .accessibilityHint("Saves this question to ask later")
+                }
+            }
+        }
+    }
+
+    private var provenanceText: String {
+        switch resource.provenance {
+        case .official: "Official university service"
+        case .institutionListed: "Listed by the university — not a guarantee"
+        case .studentAssociation: "Student association · identity from a PoliTO-hosted document"
+        }
+    }
+}
+
+struct SourceRow: View {
+    let source: SourceRecord
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(source.title).font(.subheadline.weight(.semibold))
+            Text("\(source.issuer) · \(source.scope)").font(.caption)
+            Text("Read \(source.researchDate) · \(source.editorialStatus.label)")
+                .font(.caption).foregroundStyle(Color.inkSecondary)
+            Text(source.url.absoluteString).font(.caption2).foregroundStyle(Color.inkSecondary).textSelection(.enabled)
+            if let n = source.note { Text(n).font(.caption).foregroundStyle(Color.inkSecondary) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct NextActionSummary: View {
+    let plan: NextActionPlan
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(plan.primary.title, systemImage: "arrow.right.circle.fill")
+                .font(.title3.weight(.semibold)).foregroundStyle(Color.ink)
+            Text(plan.primary.reason)
+            if !plan.parallel.isEmpty {
+                Text("At the same time").font(.subheadline.weight(.semibold)).foregroundStyle(Color.sage)
+                ForEach(plan.parallel, id: \.title) { a in
+                    Label(a.title, systemImage: "arrow.triangle.branch").font(.subheadline)
+                }
+            }
+            if let note = plan.timingNote {
+                Text(note).font(.footnote).foregroundStyle(Color.inkSecondary)
+            }
+        }
+    }
+}

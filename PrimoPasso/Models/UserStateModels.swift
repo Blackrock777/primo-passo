@@ -1,6 +1,12 @@
 import Foundation
 
 // User state: what the student told us. Kept separate from editorial content.
+//
+// Authority rules (schema v2):
+// - StudentProfile holds only route facts (where, situation, stay, arrival).
+// - Task progress lives only in `progress`; `nil` status = not answered, `.notStarted` = explicitly reset.
+// - Card assertions live only in `facts`; `nil` = unknown, never treated as "no".
+// - Document possession lives only in `facts.documents`, shared by the card and every checklist.
 
 enum City: String, Codable, CaseIterable, Sendable { case turin, other }
 enum Institution: String, Codable, CaseIterable, Sendable { case polito, otherTurinInstitution, unknown }
@@ -16,40 +22,44 @@ enum Situation: String, Codable, CaseIterable, Sendable {
 
 enum StayLength: String, Codable, CaseIterable, Sendable { case moreThan90Days, upTo90Days, unsure }
 
-enum PermitStage: String, Codable, CaseIterable, Sendable {
-    case notStarted, preparingKit, submitted, fingerprintingAttended, unsure
-}
-
-enum HealthCoverStatus: String, Codable, CaseIterable, Sendable {
-    case none, preparing, haveEvidence, unsure
-}
-
-enum AccommodationStatus: String, Codable, CaseIterable, Sendable {
-    case secured, temporary, searching
-}
-
 struct StudentProfile: Codable, Equatable, Sendable {
     var city: City?
     var institution: Institution?
     var situation: Situation?
     var stayLength: StayLength?
     var arrivalDay: CalendarDay?
-    var hasOfficialTaxCode: Bool?
-    var permitStage: PermitStage?
-    var healthCover: HealthCoverStatus?
-    var accommodation: AccommodationStatus?
 
     init(city: City? = nil, institution: Institution? = nil, situation: Situation? = nil,
-         stayLength: StayLength? = nil, arrivalDay: CalendarDay? = nil, hasOfficialTaxCode: Bool? = nil,
-         permitStage: PermitStage? = nil, healthCover: HealthCoverStatus? = nil,
-         accommodation: AccommodationStatus? = nil) {
+         stayLength: StayLength? = nil, arrivalDay: CalendarDay? = nil) {
         self.city = city; self.institution = institution; self.situation = situation
         self.stayLength = stayLength; self.arrivalDay = arrivalDay
-        self.hasOfficialTaxCode = hasOfficialTaxCode; self.permitStage = permitStage
-        self.healthCover = healthCover; self.accommodation = accommodation
     }
 
+    /// Only an explicit PoliTO answer unlocks PoliTO-only services. Unknown does not.
     var isPoliTO: Bool { institution == .polito }
+}
+
+/// Confirmed facts behind the situation card. `nil` means unknown.
+struct SituationFacts: Codable, Equatable, Sendable {
+    var newlyArrived: Bool?
+    var firstTaxCodeRequest: Bool?
+    var permitApplicationSubmitted: Bool?
+    var permitIssued: Bool?
+    /// document ID -> true (have it) / false (missing). Absent = unknown.
+    var documents: [String: Bool] = [:]
+
+    init(newlyArrived: Bool? = nil, firstTaxCodeRequest: Bool? = nil, permitApplicationSubmitted: Bool? = nil,
+         permitIssued: Bool? = nil, documents: [String: Bool] = [:]) {
+        self.newlyArrived = newlyArrived; self.firstTaxCodeRequest = firstTaxCodeRequest
+        self.permitApplicationSubmitted = permitApplicationSubmitted; self.permitIssued = permitIssued
+        self.documents = documents
+    }
+
+    mutating func apply(_ patch: FactPatch) {
+        if let v = patch.permitApplicationSubmitted { permitApplicationSubmitted = v }
+        if let v = patch.permitIssued { permitIssued = v }
+        if let d = patch.documentID, let have = patch.documentHave { documents[d] = have }
+    }
 }
 
 enum TaskStatus: String, Codable, CaseIterable, Sendable {
@@ -83,14 +93,22 @@ enum TaskStatus: String, Codable, CaseIterable, Sendable {
     var unblocksDependents: Bool {
         [.submitted, .waiting, .completed, .notApplicable].contains(self)
     }
+
+    static func allowed(for kind: TaskKind) -> [TaskStatus] {
+        switch kind {
+        case .officialProcedure: [.notStarted, .preparing, .submitted, .waiting, .needsHelp, .completed, .notApplicable]
+        case .preparation, .support: [.notStarted, .preparing, .needsHelp, .completed, .notApplicable]
+        }
+    }
 }
 
 struct TaskProgress: Codable, Equatable, Sendable {
-    var status: TaskStatus
-    /// checklist item ID -> student says they have it
+    /// nil = the student has not answered.
+    var status: TaskStatus?
+    /// checklist item ID -> have it. Only for items without a shared documentID.
     var checklist: [String: Bool]
 
-    init(status: TaskStatus = .notStarted, checklist: [String: Bool] = [:]) {
+    init(status: TaskStatus? = nil, checklist: [String: Bool] = [:]) {
         self.status = status; self.checklist = checklist
     }
 }
@@ -106,9 +124,11 @@ struct Appointment: Codable, Identifiable, Equatable, Sendable {
     var minute: Int
     /// True for the fictional demo appointment. Sample appointments are never scheduled as notifications.
     var isSample: Bool
+    /// Reminders the student chose. Kept in the app even if notifications are denied.
     var reminders: [ReminderOffset]
 
-    var date: Date? { RomeTime.date(day: day, hour: hour, minute: minute) }
+    var resolution: LocalTimeResolution { RomeTime.resolve(day: day, hour: hour, minute: minute) }
+    var date: Date? { resolution.date }
 }
 
 enum ReminderOffset: String, Codable, CaseIterable, Sendable {
@@ -129,13 +149,63 @@ struct SavedQuestion: Codable, Identifiable, Equatable, Sendable {
     var text: String
 }
 
+/// Something staff told the student to do, recorded by the student after a visit.
+/// Shown separately from the app's sourced guidance.
+struct StaffInstruction: Codable, Identifiable, Equatable, Sendable {
+    enum Kind: String, Codable, CaseIterable, Sendable {
+        case bringDocument, attendAppointment, askUniversityDesk, note
+
+        var label: String {
+            switch self {
+            case .bringDocument: "Bring a document"
+            case .attendAppointment: "Attend another appointment"
+            case .askUniversityDesk: "Ask the university desk"
+            case .note: "Record a note"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .bringDocument: "doc.badge.plus"
+            case .attendAppointment: "calendar.badge.plus"
+            case .askUniversityDesk: "person.crop.circle.badge.questionmark"
+            case .note: "note.text"
+            }
+        }
+    }
+    let id: UUID
+    var kind: Kind
+    var detail: String
+    var taskID: String?
+    var documentID: String?
+    var recordedOn: CalendarDay
+    var resolved: Bool
+}
+
 /// The whole persisted personal state. Versioned for non-destructive migration.
 struct JourneyState: Codable, Equatable, Sendable {
-    static let currentSchemaVersion = 1
+    static let currentSchemaVersion = 2
 
     var schemaVersion: Int = JourneyState.currentSchemaVersion
     var profile = StudentProfile()
+    var facts = SituationFacts()
     var progress: [String: TaskProgress] = [:]
     var appointments: [Appointment] = []
     var savedQuestions: [SavedQuestion] = []
+    var instructions: [StaffInstruction] = []
+
+    func status(of taskID: String) -> TaskStatus? { progress[taskID]?.status }
+}
+
+extension JourneyState {
+    /// Tolerant decoding: a missing collection decodes as empty instead of failing the whole file.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? JourneyState.currentSchemaVersion
+        profile = try c.decodeIfPresent(StudentProfile.self, forKey: .profile) ?? StudentProfile()
+        facts = try c.decodeIfPresent(SituationFacts.self, forKey: .facts) ?? SituationFacts()
+        progress = try c.decodeIfPresent([String: TaskProgress].self, forKey: .progress) ?? [:]
+        appointments = try c.decodeIfPresent([Appointment].self, forKey: .appointments) ?? []
+        savedQuestions = try c.decodeIfPresent([SavedQuestion].self, forKey: .savedQuestions) ?? []
+        instructions = try c.decodeIfPresent([StaffInstruction].self, forKey: .instructions) ?? []
+    }
 }

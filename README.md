@@ -1,5 +1,7 @@
 # Primo Passo — Your first steps in Italy
 
+**Rehearse the moment. Leave with your next move.**
+
 An offline SwiftUI app that helps a newly arrived international student in Turin understand their next step, prepare documents and a clear explanation for an office visit, remember appointments, and find people who can help.
 
 Swift Student Challenge 2027 project (in progress). English-only challenge edition.
@@ -15,15 +17,17 @@ xcodegen generate
 xcodebuild -project PrimoPasso.xcodeproj -scheme PrimoPasso \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
-Debug screenshot helper: launch with `-demoChapter N` (0–5) to open the story at a chapter.
+Debug-only launch arguments: `-demoChapter N` (0–5) opens the story at a chapter with sample answers; `-openJourney` opens the tabs.
 
 ## Architecture
 | Piece | File | Role |
 |---|---|---|
 | ContentRepository | `Services/ContentRepository.swift` | Loads `content-en.json` and validates every source, task, resource and dependency reference, plus prerequisite cycles |
 | JourneyEngine | `Services/JourneyEngine.swift` | Deterministic route selection and next-action rules. No AI. |
-| PhraseCardBuilder | `Services/PhraseCardBuilder.swift` | Authored situation card that branches only on confirmed facts |
-| ProgressStore | `Services/ProgressStore.swift` | Atomic Codable file store with a schema version. Newer schemas are never overwritten; corrupt files are backed up |
+| PhraseCardBuilder | `Services/PhraseCardBuilder.swift` | Authored situation card built from tri-state facts, with "why" reasons; also the rehearsal engine |
+| ProgressStore | `Services/ProgressStore.swift` | Atomic Codable file store, schema v2 with v1 migration. A newer schema locks writes; unreadable files are moved aside with unique names |
+| StateTransitions | `Services/StateTransitions.swift` | The only way task statuses change; keeps tasks, card facts and later steps consistent |
+| ReminderService | `Services/ReminderService.swift` | Notification scheduling behind an injectable `NotificationScheduler`; deterministic IDs |
 | RomeTime | `Models/RomeTime.swift` | Europe/Rome calendar maths and an injectable clock |
 | DemoSession | `App/DemoSession.swift` | The 3-minute story. Runs in memory with its own store and never touches personal state |
 

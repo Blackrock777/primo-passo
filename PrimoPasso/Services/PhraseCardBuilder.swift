@@ -1,39 +1,51 @@
 import Foundation
 
-/// Facts the student has explicitly confirmed. Nothing is assumed.
-struct PhraseFacts: Equatable, Sendable {
-    var newlyArrived = false
-    var firstTaxCode = false
-    var permitNotIssued = false
-    /// Only true when the student explicitly records that they submitted the permit application.
-    var permitApplicationSubmitted = false
-    /// IDs from PhraseLibrary.documents that the student says they have.
-    var documentIDs: [String] = []
+struct CardSentence: Equatable, Sendable, Identifiable {
+    let text: String
+    /// Which confirmed fact produced this sentence ("Why this sentence?").
+    let because: String
+    var id: String { text }
 }
 
 struct PhraseCard: Equatable, Sendable {
-    let sentences: [String]
+    let sentences: [CardSentence]
     let followUp: String
-    var text: String { sentences.joined(separator: " ") }
+    var text: String { sentences.map(\.text).joined(separator: " ") }
+    /// Sentences built from the student's facts (excludes the always-present closing question).
+    var assertionCount: Int { max(0, sentences.count - 1) }
 }
 
-/// Deterministic, authored-only card builder. Works with AI disabled.
+/// Deterministic, authored-only card builder used by both the demo and personal mode.
+/// Every assertion needs its own explicitly confirmed fact; unknown facts produce nothing.
 enum PhraseCardBuilder {
-    static func build(facts: PhraseFacts, library: PhraseLibrary) -> PhraseCard {
-        var s: [String] = []
-        if facts.newlyArrived { s.append(library.newlyArrived) }
-        if facts.firstTaxCode { s.append(library.firstTaxCode) }
-        if facts.permitApplicationSubmitted {
-            s.append(library.permitSubmittedNotIssued)
-        } else if facts.permitNotIssued {
-            s.append(library.permitNotIssued)
+    static func build(facts: SituationFacts, library: PhraseLibrary) -> PhraseCard {
+        var s: [CardSentence] = []
+        if facts.newlyArrived == true {
+            s.append(.init(text: library.newlyArrived, because: "You confirmed you are a newly arrived international student."))
         }
-        // Preserve the library order so the card reads the same every time.
-        let labels = library.documents.filter { facts.documentIDs.contains($0.id) }.map(\.label)
-        if !labels.isEmpty {
-            s.append(library.documentsIntro + " " + listSentence(labels) + ".")
+        if facts.firstTaxCodeRequest == true {
+            s.append(.init(text: library.firstTaxCode, because: "You confirmed you want to request your first Italian tax code."))
         }
-        s.append(library.closingQuestion)
+        if facts.permitIssued == true {
+            s.append(.init(text: library.permitIssued, because: "You confirmed you have a residence permit."))
+        } else {
+            if facts.permitApplicationSubmitted == true {
+                s.append(.init(text: library.permitSubmitted, because: "You confirmed you have submitted your permit application."))
+            } else if facts.permitApplicationSubmitted == false {
+                s.append(.init(text: library.permitNotApplied, because: "You confirmed you have not applied for a permit yet."))
+            }
+            // "Not issued" needs its own confirmation, and is redundant once "not applied" is said.
+            if facts.permitIssued == false && facts.permitApplicationSubmitted != false {
+                s.append(.init(text: library.permitNotIssued, because: "You confirmed your permit has not been issued."))
+            }
+        }
+        let have = library.documents.filter { facts.documents[$0.id] == true }
+        if !have.isEmpty {
+            s.append(.init(text: library.documentsIntro + " " + listSentence(have.map(\.label)) + ".",
+                           because: "You marked these documents as \"Have it\": \(have.map(\.title).joined(separator: ", ")). Documents marked missing or not answered are left out."))
+        }
+        s.append(.init(text: library.closingQuestion,
+                       because: "Always included. It asks staff which procedure applies instead of assuming the answer."))
         return PhraseCard(sentences: s, followUp: library.writeDownRequest)
     }
 
@@ -46,3 +58,58 @@ enum PhraseCardBuilder {
         }
     }
 }
+
+// MARK: - Rehearsal
+
+struct RehearsalState: Equatable, Sendable {
+    var nodeID: String
+    var history: [String] = []
+    /// Facts proposed by the choices made. Applied only when the student confirms.
+    var proposed = FactPatch()
+    /// The proposed facts before each step, so going back is exact.
+    var proposedHistory: [FactPatch] = []
+}
+
+enum RehearsalEngine {
+    static func start(_ scene: RehearsalScene) -> RehearsalState { RehearsalState(nodeID: scene.startNodeID) }
+
+    static func choose(_ choiceID: String, state: RehearsalState, scene: RehearsalScene) -> RehearsalState? {
+        guard let node = scene.node(state.nodeID),
+              let choice = node.choices.first(where: { $0.id == choiceID }),
+              scene.node(choice.next) != nil else { return nil }
+        var next = state
+        next.history.append(state.nodeID)
+        next.proposedHistory.append(state.proposed)
+        next.nodeID = choice.next
+        next.proposed = state.proposed.merged(with: choice.patch)
+        return next
+    }
+
+    static func back(_ state: RehearsalState) -> RehearsalState {
+        guard let previous = state.history.last, let patch = state.proposedHistory.last else { return state }
+        var s = state
+        s.nodeID = previous
+        s.proposed = patch
+        s.history.removeLast()
+        s.proposedHistory.removeLast()
+        return s
+    }
+
+    /// Reachable node IDs and whether every path ends — used by content validation.
+    static func problems(in scene: RehearsalScene) -> [String] {
+        var problems: [String] = []
+        guard scene.node(scene.startNodeID) != nil else { return ["rehearsal start node missing"] }
+        for n in scene.nodes {
+            if !n.ends && n.choices.isEmpty { problems.append("rehearsal node \(n.id) is a dead end") }
+            for c in n.choices where scene.node(c.next) == nil { problems.append("rehearsal \(n.id) -> missing node \(c.next)") }
+        }
+        var seen: Set<String> = [], stack = [scene.startNodeID]
+        while let id = stack.popLast() {
+            guard seen.insert(id).inserted, let n = scene.node(id) else { continue }
+            stack.append(contentsOf: n.choices.map(\.next))
+        }
+        for n in scene.nodes where !seen.contains(n.id) { problems.append("rehearsal node \(n.id) unreachable") }
+        return problems
+    }
+}
+

@@ -27,12 +27,15 @@ struct ContentRepository: Sendable {
         return ContentRepository(pack: pack)
     }
 
-    /// Referential integrity: every ID used anywhere must resolve, and dependencies must not cycle.
+    /// Referential integrity: every ID used anywhere must resolve, IDs must be unique, and
+    /// dependencies must not cycle. Never traps on malformed input.
     static func validate(_ p: ContentPack) -> [String] {
         var problems: [String] = []
         let sourceIDs = Set(p.sources.map(\.id))
         let taskIDs = Set(p.tasks.map(\.id))
         let resourceIDs = Set(p.resources.map(\.id))
+        let glossaryIDs = Set(p.glossary.map(\.id))
+        let documentIDs = Set(p.phrases.documents.map(\.id))
 
         func dupes(_ ids: [String], _ kind: String) {
             for (id, n) in Dictionary(grouping: ids, by: { $0 }).mapValues(\.count) where n > 1 {
@@ -43,30 +46,45 @@ struct ContentRepository: Sendable {
         dupes(p.tasks.map(\.id), "task")
         dupes(p.resources.map(\.id), "resource")
         dupes(p.helpTopics.map(\.id), "help topic")
+        dupes(p.glossary.map(\.id), "glossary")
+        dupes(p.phrases.documents.map(\.id), "document")
+        dupes(p.rehearsal.nodes.map(\.id), "rehearsal node")
         dupes(p.tasks.flatMap { $0.whatToBring.map(\.id) }, "checklist item")
+
+        func check(_ ids: [String], in valid: Set<String>, _ owner: String, _ kind: String) {
+            for id in ids where !valid.contains(id) { problems.append("\(owner) -> missing \(kind) \(id)") }
+        }
 
         for t in p.tasks {
             if t.sourceIDs.isEmpty { problems.append("task \(t.id) has no source") }
-            for s in t.sourceIDs where !sourceIDs.contains(s) { problems.append("task \(t.id) -> missing source \(s)") }
-            for d in t.prerequisites + t.parallelWith where !taskIDs.contains(d) { problems.append("task \(t.id) -> missing task \(d)") }
-            for r in t.resourceIDs where !resourceIDs.contains(r) { problems.append("task \(t.id) -> missing resource \(r)") }
+            check(t.sourceIDs, in: sourceIDs, "task \(t.id)", "source")
+            check(t.prerequisites + t.parallelWith, in: taskIDs, "task \(t.id)", "task")
+            check(t.resourceIDs, in: resourceIDs, "task \(t.id)", "resource")
+            check(t.glossaryIDs, in: glossaryIDs, "task \(t.id)", "glossary")
+            check(t.whatToBring.compactMap(\.documentID), in: documentIDs, "task \(t.id)", "document")
         }
         for r in p.resources {
             if r.sourceIDs.isEmpty { problems.append("resource \(r.id) has no source") }
-            for s in r.sourceIDs where !sourceIDs.contains(s) { problems.append("resource \(r.id) -> missing source \(s)") }
+            check(r.sourceIDs + r.contacts.map(\.sourceID), in: sourceIDs, "resource \(r.id)", "source")
         }
+        for g in p.glossary { check(g.sourceIDs, in: sourceIDs, "glossary \(g.id)", "source") }
         for h in p.helpTopics {
-            for t in h.taskIDs where !taskIDs.contains(t) { problems.append("help \(h.id) -> missing task \(t)") }
-            for r in h.resourceIDs where !resourceIDs.contains(r) { problems.append("help \(h.id) -> missing resource \(r)") }
+            check(h.taskIDs, in: taskIDs, "help \(h.id)", "task")
+            check(h.resourceIDs, in: resourceIDs, "help \(h.id)", "resource")
         }
-        for id in JourneyEngine.pilotOrder where !taskIDs.contains(id) { problems.append("pilot order -> missing task \(id)") }
-        if !taskIDs.contains(p.story.demoChecklistTaskID) { problems.append("story -> missing task \(p.story.demoChecklistTaskID)") }
+        for n in p.rehearsal.nodes {
+            check(n.glossaryIDs, in: glossaryIDs, "rehearsal \(n.id)", "glossary")
+            check(n.choices.compactMap { $0.patch?.documentID }, in: documentIDs, "rehearsal \(n.id)", "document")
+        }
+        problems += RehearsalEngine.problems(in: p.rehearsal)
+        check(JourneyEngine.pilotOrder, in: taskIDs, "pilot order", "task")
+        check([p.story.demoChecklistTaskID], in: taskIDs, "story", "task")
         for reason in ScopeReason.allCases where !p.scopeMessages.contains(where: { $0.reason == reason }) {
             problems.append("missing scope message \(reason.rawValue)")
         }
 
-        // Cycle check over prerequisites.
-        let prereqs = Dictionary(uniqueKeysWithValues: p.tasks.map { ($0.id, $0.prerequisites) })
+        // Cycle check over prerequisites. Duplicate IDs are reported above, not trapped on here.
+        let prereqs = Dictionary(p.tasks.map { ($0.id, $0.prerequisites) }, uniquingKeysWith: { first, _ in first })
         func hasCycle(_ id: String, _ path: Set<String>) -> Bool {
             if path.contains(id) { return true }
             return (prereqs[id] ?? []).contains { hasCycle($0, path.union([id])) }
@@ -75,13 +93,26 @@ struct ContentRepository: Sendable {
         return problems
     }
 
-    func task(_ id: String) -> JourneyTask? { pack.tasks.first { $0.id == id } }
+    func task(_ id: String) -> JourneyTask? { pack.task(id) }
     func resource(_ id: String) -> SupportResource? { pack.resources.first { $0.id == id } }
-    func source(_ id: String) -> SourceRecord? { pack.sources.first { $0.id == id } }
+    func source(_ id: String) -> SourceRecord? { pack.source(id) }
     func sources(_ ids: [String]) -> [SourceRecord] { ids.compactMap(source) }
 
-    func resources(for profile: StudentProfile?) -> [SupportResource] {
-        // PoliTO-only services appear only when the institution is PoliTO (or in the PoliTO demo).
-        pack.resources.filter { !$0.poliToOnly || (profile?.isPoliTO ?? true) }
+    /// One applicability rule for every list of support: PoliTO-only services need an explicit PoliTO answer.
+    static func isApplicable(_ r: SupportResource, to profile: StudentProfile) -> Bool {
+        !r.poliToOnly || profile.isPoliTO
+    }
+
+    func resources(for profile: StudentProfile) -> [SupportResource] {
+        pack.resources.filter { Self.isApplicable($0, to: profile) }
+    }
+
+    func resources(_ ids: [String], for profile: StudentProfile) -> [SupportResource] {
+        ids.compactMap(resource).filter { Self.isApplicable($0, to: profile) }
+    }
+
+    func hiddenPoliToResourceCount(_ ids: [String]? = nil, for profile: StudentProfile) -> Int {
+        let pool = ids.map { $0.compactMap(resource) } ?? pack.resources
+        return pool.filter { !Self.isApplicable($0, to: profile) }.count
     }
 }

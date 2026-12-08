@@ -1,0 +1,220 @@
+import SwiftUI
+
+struct MainTabView: View {
+    var body: some View {
+        TabView {
+            Tab("Today", systemImage: "sun.horizon") { TodayView() }
+            Tab("My Journey", systemImage: "map") { JourneyListView() }
+            Tab("Help", systemImage: "person.2") { HelpView() }
+        }
+    }
+}
+
+struct StoreHealthBanner: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.storeHealth != .ok {
+            NotebookCard {
+                Label("Your saved journey is protected", systemImage: "lock.shield").font(.headline).foregroundStyle(Color.terracotta)
+                Text(model.lockedMessage).font(.subheadline)
+                Button("Start fresh (keep the old file aside)") { model.startFreshKeepingOldFile() }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+    }
+}
+
+struct TodayView: View {
+    @Environment(AppModel.self) private var model
+    @State private var editingProfile = false
+    @State private var recordingVisit = false
+    @State private var addingAppointment = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    StoreHealthBanner()
+                    if let engine = model.engine {
+                        let plan = engine.plan(state: model.personal, clock: model.clock)
+                        NotebookCard {
+                            Text("Your next step").font(.headline).foregroundStyle(Color.sage)
+                            NextActionSummary(plan: plan)
+                            actionLink(plan.primary)
+                        }
+                        if case .scope(let reason) = plan.primary.kind,
+                           let msg = model.content?.pack.scopeMessages.first(where: { $0.reason == reason }) {
+                            NotebookCard {
+                                Text("What you can do").font(.headline)
+                                ForEach(msg.suggestions, id: \.self) { Label($0, systemImage: "arrow.right") }
+                            }
+                        }
+                    }
+                    NotebookCard {
+                        Text("Before your visit").font(.headline)
+                        NavigationLink { MyCardView() } label: {
+                            Label("My situation card", systemImage: "text.bubble")
+                        }
+                        NavigationLink { PersonalRehearsalView() } label: {
+                            Label("Rehearse the counter moment", systemImage: "theatermasks")
+                        }
+                    }
+                    .font(.body.weight(.semibold))
+                    appointments
+                    NotebookCard {
+                        Text("After your visit").font(.headline)
+                        Button { recordingVisit = true } label: {
+                            Label("What did they ask you to do next?", systemImage: "square.and.pencil")
+                        }
+                        .font(.body.weight(.semibold))
+                        if model.personal.instructions.contains(where: { !$0.resolved }) {
+                            NavigationLink { InstructionsView() } label: {
+                                Label("Staff instructions you recorded (\(model.personal.instructions.filter { !$0.resolved }.count))",
+                                      systemImage: "list.bullet.clipboard")
+                            }
+                        }
+                    }
+                    Button { editingProfile = true } label: {
+                        Label(model.personal.profile == StudentProfile() ? "Tell us your situation" : "Review my answers",
+                              systemImage: "person.text.rectangle")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    Text("Your answers stay on this device.").font(.footnote).foregroundStyle(Color.inkSecondary)
+                }
+                .foregroundStyle(Color.ink)
+                .padding(20)
+                .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            }
+            .background(Color.paper.ignoresSafeArea())
+            .navigationTitle("Today")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Home", systemImage: "house") { model.returnToLaunch() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { SettingsView() } label: { Label("More", systemImage: "ellipsis.circle") }
+                }
+            }
+            .sheet(isPresented: $editingProfile) { ProfileFormView() }
+            .sheet(isPresented: $recordingVisit) { AfterVisitView() }
+            .sheet(isPresented: $addingAppointment) { AppointmentEditor(existing: nil) }
+        }
+    }
+
+    @ViewBuilder private func actionLink(_ action: NextAction) -> some View {
+        switch action.kind {
+        case .task(let id):
+            if let task = model.content?.task(id) {
+                NavigationLink("Open: \(task.shortTitle)") { TaskDetailView(task: task) }.font(.headline)
+            }
+        case .getHelp(let id):
+            NavigationLink("See who can help") { TaskSupportView(taskID: id) }.font(.headline)
+        case .appointment(let id):
+            NavigationLink("Open appointment") { AppointmentDetailView(appointmentID: id) }.font(.headline)
+        case .instruction:
+            NavigationLink("Open staff instructions") { InstructionsView() }.font(.headline)
+        case .completeProfile:
+            Button("Answer a few questions") { editingProfile = true }.font(.headline)
+        case .scope, .allClear:
+            EmptyView()
+        }
+    }
+
+    private var appointments: some View {
+        let upcoming = model.personal.appointments
+            .filter { ($0.date ?? .distantPast) > model.clock.now.addingTimeInterval(-24 * 3600) }
+            .sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+        return NotebookCard {
+            Text("Appointments").font(.headline)
+            if upcoming.isEmpty {
+                Text("None recorded. Record one from your official confirmation — this app does not book appointments.")
+                    .font(.subheadline).foregroundStyle(Color.inkSecondary)
+            }
+            ForEach(upcoming) { a in
+                NavigationLink { AppointmentDetailView(appointmentID: a.id) } label: {
+                    VStack(alignment: .leading) {
+                        Text(a.title).font(.body.weight(.semibold))
+                        if let d = a.date { Text("\(RomeTime.format(d)) · Italy time").font(.subheadline) }
+                    }
+                }
+            }
+            Button { addingAppointment = true } label: { Label("Record an appointment", systemImage: "calendar.badge.plus") }
+                .disabled(!model.canWrite)
+        }
+    }
+}
+
+// MARK: - Personal card & rehearsal
+
+struct MyCardView: View {
+    @Environment(AppModel.self) private var model
+    @State private var draft = SituationFacts()
+    @State private var presenting = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let pack = model.content?.pack {
+                    Text("Confirm only what is true. Changes save as you make them, and you can correct them at any time.")
+                        .foregroundStyle(Color.inkSecondary)
+                    FactsEditor(facts: $draft, library: pack.phrases)
+                    let card = PhraseCardBuilder.build(facts: model.personal.facts, library: pack.phrases)
+                    SituationCardView(card: card)
+                    Button { presenting = true } label: { Label("Show large to staff", systemImage: "rectangle.expand.vertical") }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .fullScreenCover(isPresented: $presenting) { LargeCardView(card: card) }
+                }
+            }
+            .foregroundStyle(Color.ink)
+            .padding(20)
+            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+        }
+        .background(Color.paper.ignoresSafeArea())
+        .navigationTitle("My situation card")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { draft = model.personal.facts }
+        .onChange(of: draft) { _, new in
+            // If the save fails, show the saved facts again so the screen never claims an unsaved answer.
+            if !model.updateFacts(new) { draft = model.personal.facts }
+        }
+    }
+}
+
+struct PersonalRehearsalView: View {
+    @Environment(AppModel.self) private var model
+    @State private var state: RehearsalState?
+    @State private var applied = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let pack = model.content?.pack, let s = state {
+                    Text(pack.rehearsal.setting + " Choose what is true for you. There is no score.")
+                        .foregroundStyle(Color.inkSecondary)
+                    RehearsalView(pack: pack, state: s, factsApplied: applied,
+                                  choose: { id in
+                                      if let n = RehearsalEngine.choose(id, state: s, scene: pack.rehearsal) { state = n; applied = false }
+                                  },
+                                  back: { state = RehearsalEngine.back(s); applied = false },
+                                  restart: { state = RehearsalEngine.start(pack.rehearsal); applied = false },
+                                  applyFacts: {
+                                      var f = model.personal.facts
+                                      f.apply(s.proposed)
+                                      applied = model.updateFacts(f)
+                                  })
+                    if model.route == .outOfScope(.existingItalianPermit) || s.proposed.permitIssued == true {
+                        Text("If you already hold an Italian permit, the first-application checklist does not apply to you. Update \"Your situation\" on Today so the app shows the right guidance.")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    }
+                }
+            }
+            .foregroundStyle(Color.ink)
+            .padding(20)
+            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+        }
+        .background(Color.paper.ignoresSafeArea())
+        .navigationTitle("Rehearse")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if state == nil, let pack = model.content?.pack { state = RehearsalEngine.start(pack.rehearsal) } }
+    }
+}
