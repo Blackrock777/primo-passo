@@ -43,6 +43,10 @@ final class AppModel {
     var notice: AppNotice?
     /// Reminder changes are queued behind a system call that has not answered yet. Shown on Today.
     private(set) var remindersWaiting = false
+    /// Chosen reminders that are not scheduled (e.g. the app closed before they were added) and
+    /// need the student's go-ahead. Shown on Today with "Set them now".
+    private(set) var remindersNeedRetry = false
+    private var queueObserver: Task<Void, Never>?
     var mode: Mode = .launch
     var demo: DemoSession?
 
@@ -66,7 +70,11 @@ final class AppModel {
 
     private func loadPersonal() {
         do {
-            personal = try personalStore.load()
+            var loaded = try personalStore.load()
+            if StateRepair.repairOrphanFollowUps(&loaded) {
+                try? personalStore.save(loaded)   // best effort; the repair is applied again next launch if not saved
+            }
+            personal = loaded
             storeHealth = .ok
         } catch StoreError.newerSchema(let v) {
             personal = JourneyState()
@@ -149,7 +157,8 @@ final class AppModel {
         personal = JourneyState()
         storeHealth = .ok
         for a in removed { reminders.cancel(a.id) }
-        let cleaned = await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
+        let cleaned = await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] } != .waiting
+        remindersNeedRetry = false
         let reminderNote = cleaned ? ""
             : " Removing their scheduled reminders is waiting for the system. It finishes on its own, or the next time you open the app."
         notice = AppNotice(title: "Deleted",
@@ -158,22 +167,42 @@ final class AppModel {
         return true
     }
 
-    /// Removes orphaned or duplicate pending reminders left from a previous run (or a cleanup that
-    /// was still waiting when the app closed).
+    /// At launch: removes reminders nobody wants, and re-adds chosen ones that an interrupted add or
+    /// edit left missing or out of date, if permission was already given. Never prompts.
+    /// Recovery depends on the system answering; if it does not, `remindersWaiting` says so.
     func reconcileReminders() async {
         guard canWrite else { return }
-        if !(await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }) { watchReminderQueue() }
+        apply(await reminders.reconcile(current: { [weak self] in self?.personal.appointments ?? [] }, restore: true))
+    }
+
+    /// "Set them now": the student asked, so scheduling may show the permission prompt.
+    func retryReminders() async {
+        for a in personal.appointments where !a.isSample && !reminders.plannedReminders(for: a).isEmpty {
+            if await reminders.sync(a) == .delayed { watchReminderQueue(); return }
+        }
+        apply(await reminders.reconcile(current: { [weak self] in self?.personal.appointments ?? [] }, restore: true))
+    }
+
+    private func apply(_ repair: ReminderRepair) {
+        switch repair {
+        case .done, .notificationsOff: remindersNeedRetry = false
+        case .needsRetry: remindersNeedRetry = true
+        case .waiting: watchReminderQueue()
+        }
     }
 
     /// Shows `remindersWaiting` while queued reminder work is stuck behind the system, and clears it
-    /// when the queue has drained.
+    /// when the queue has drained. One observer at a time, however many changes are queued.
     func watchReminderQueue() {
-        Task { [weak self] in
+        guard queueObserver == nil else { return }
+        queueObserver = Task { [weak self] in
             guard let self else { return }
-            if await reminders.settled() { return }
-            remindersWaiting = true
-            await reminders.drained()
-            remindersWaiting = false
+            if !(await reminders.settled()) {
+                remindersWaiting = true
+                await reminders.drained()
+                remindersWaiting = false
+            }
+            queueObserver = nil
         }
     }
 
@@ -321,6 +350,7 @@ final class AppModel {
         commit { s in
             guard let i = s.instructions.firstIndex(where: { $0.id == id }) else { return }
             s.instructions[i].resolved = resolved
+            s.instructions[i].recordedAppointmentMissing = nil   // the student has decided
             if !resolved && s.instructions[i].kind == .attendAppointment { s.instructions[i].followUpAppointmentID = nil }
         }
     }
@@ -370,6 +400,7 @@ final class AppModel {
                   s.appointments.contains(where: { $0.id == appointmentID }) else { return }
             s.instructions[i].followUpAppointmentID = appointmentID
             s.instructions[i].resolved = true
+            s.instructions[i].recordedAppointmentMissing = nil
         }
     }
 

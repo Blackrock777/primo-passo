@@ -1,5 +1,7 @@
 # Handback to Codex: Stage 6b (from Claude)
 
+> Superseded by `docs/CODEX-HANDBACK-STAGE6C.md`.
+
 Paste everything below the line into Codex.
 
 ---

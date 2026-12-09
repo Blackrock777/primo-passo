@@ -213,6 +213,10 @@ struct JourneyEngine: Sendable {
             return NextAction(kind: .instruction(i.id), title: "Bring: \(thing(for: i))", reason: recorded + ready)
         case .attendAppointment:
             let what = i.detail.isEmpty ? "" : " for: \(i.detail)"
+            if i.recordedAppointmentMissing == true {
+                return NextAction(kind: .instruction(i.id), title: "Record the date of your next appointment",
+                                  reason: "Staff asked you to come back\(what). The appointment you recorded for this is no longer in the app. Record it again, or mark this done if it is no longer needed.")
+            }
             return NextAction(kind: .instruction(i.id), title: "Record the date of your next appointment",
                               reason: "Staff asked you to come back\(what). Copy the exact date and time from your paperwork; the app does not guess it.")
         case .askUniversityDesk:

@@ -233,3 +233,27 @@ private enum StateTransitionsHelper {
         (s.status(of: "permit-submit") ?? .notStarted).unblocksDependents
     }
 }
+
+/// Repairs for saved data written by earlier builds. Each repair targets one exact known state.
+enum StateRepair {
+    /// Stage 6 resolved a "come back" instruction when its appointment was recorded, and deleting that
+    /// appointment left the link and "done" behind, hiding the instruction for good. Only that exact
+    /// state is changed: a "come back" instruction, done, linked to an appointment that is missing.
+    /// It is reopened with an explanation, so the student records the date again or dismisses it.
+    /// Other completed instructions are never touched.
+    @discardableResult
+    static func repairOrphanFollowUps(_ s: inout JourneyState) -> Bool {
+        let existing = Set(s.appointments.map(\.id))
+        var changed = false
+        for i in s.instructions.indices {
+            let item = s.instructions[i]
+            guard item.kind == .attendAppointment, item.resolved,
+                  let link = item.followUpAppointmentID, !existing.contains(link) else { continue }
+            s.instructions[i].followUpAppointmentID = nil
+            s.instructions[i].resolved = false
+            s.instructions[i].recordedAppointmentMissing = true
+            changed = true
+        }
+        return changed
+    }
+}

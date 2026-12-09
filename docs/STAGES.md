@@ -271,9 +271,10 @@ Built from Codex's static review of `cdb58e0`. Codex did not run Xcode, so its r
 | D | "I have none of these with me" claimed more than receipt = no | Narrowed to "I do not have the post-office receipt with me." (choice and spoken line). Every student line and every choice is now classified as factual (with a hand-written rule) or non-assertive, and the test fails if any ID is unclassified. The fact-dimension scan uses reflection, so a new `FactPatch` property is noticed automatically. The 27-state walk stays | `everyStudentLineAndChoiceIsClassified`, `noReachableLineOrOfferedChoiceSaysSomethingUnconfirmed`, `theNoReceiptLineIsAboutTheReceiptOnly`, `theWalkCoversEveryFactTheContentCanState` |
 | E | A never-returning system call blocks the queue; cleanup callers had no bounded answer; the permission exception was service-wide | The queue still never skips work (skipping could leave a stale reminder). Bounded answers: sync gives `.delayed`; `reconcile` returns `false`; deleting all data finishes and says cleanup is waiting. `settled()` and `drained()` drive a visible "Reminder changes are waiting" note on Today. Launch reconciliation finishes cleanup interrupted by closing the app. The permission exception now belongs only to the request that opened the prompt (`permissionOwner`) | suite `ReminderLiveness`: never-returning call (bounded, visible, late completion removed), delete-all while stuck, reopened app finishes cleanup, queued caller does not inherit the prompt exception |
 
-**What is bounded, precisely:**
-- Every caller's wait is bounded by `responseTimeout`. The one exception is the request whose permission prompt is on screen.
-- The queue itself is **not** bounded: if the system never answers, later reminder changes wait (visibly), and launch reconciliation repairs them next time.
+**What is bounded, precisely** *(corrected in Stage 6c; the first version said "every caller", which was too broad):*
+- `sync`, `reconcile` and `settled` return within `responseTimeout`. The exception: `sync` keeps waiting while *its own* permission request is outstanding.
+- Background drain observers (`drained`, `idle`) and the scheduling queue itself can wait indefinitely.
+- Recovery after a restart is conditional on the system responding then.
 
 ### Validation actually performed
 - `xcodebuild test`: **147 tests in 24 suites pass**, 4 consecutive runs (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero warnings. Liquid Glass linter: 0/0/0.
@@ -290,6 +291,32 @@ Built from Codex's static review of `cdb58e0`. Codex did not run Xcode, so its r
 | Notifications denied | covered by fake-scheduler tests only |
 | Foundation Models unavailable | keyword fallback tested with a fake only |
 | First-time user timed through the demo without coaching | pending (`docs/USABILITY-TEST.md`) |
-| Human source review | **0 of 193 rows reviewed** |
+| Human source review | **0 of 193 rows reviewed** (227 after Stage 6c) |
 
 This is not submission-ready: the human checks above are still open.
+
+## Stage 6c (2026-12-09): restart recovery, legacy repair, review fingerprints
+Built from Codex's review of `9a3b7c3`. Codex's verdicts:
+- **A:** resolved.
+- **B:** resolved for new operations; legacy state still open.
+- **C:** still open.
+- **D:** resolved.
+- **E:** callers bounded; restart recovery still open.
+
+| Item | Change | Tests |
+|---|---|---|
+| E: restart recovery | Launch reconciliation (`reconcile(current:restore: true)`) now compares the system's pending reminders *and their fire dates* with the saved appointments. It removes unwanted ones, and re-adds chosen ones that are missing or have the wrong date, but only if permission was already given: launch never prompts. Without permission, Today shows "Some reminders are not set" with **Set them now** (`retryReminders`), which may prompt because the student asked. Notifications off: nothing to retry. Banner wording now says recovery depends on the system responding. One queue observer at a time | `restartFinishesAnInterruptedDeletion` (cancel really queued behind a stuck call), `restartRestoresAnInterruptedFirstScheduling`, `restartReplacesRemindersLeftWithAnOldDate` (same IDs, new dates), `restartNeverPromptsAndOffersARetry`, `restartRespectsNotificationsBeingOff` |
+| B: legacy orphans | `StateRepair.repairOrphanFollowUps` at load changes only one exact state: a "come back" instruction, done, linked to a missing appointment. It is reopened with `recordedAppointmentMissing`, and Today explains that the recorded appointment is no longer in the app (record it again, or mark done). Other completed instructions are untouched. The repair is saved | `aSavedStage6OrphanIsReopenedWithAnExplanationAndNothingElseChanges` (a real saved file) |
+| C1: fingerprints | Each row has an `applicability` column (required/optional, PoliTO-only, provenance, contact status). The fingerprint covers text + applicability + source URLs + source scope | `test_a_scope_change_asks_for_a_recheck`, `test_an_optional_flag_change_asks_for_a_recheck` |
+| C2: reappearance | A row back after "removed from app" becomes "reappeared: recheck"; the old review moves to notes | `test_a_restored_row_is_rechecked_with_history` |
+| C3: attribution | History keeps the reviewer, date, decision and the claim fingerprint it applied to | `test_a_change_keeps_the_reviewers_name_in_history` |
+| C: coverage | `FIELD_POLICY` classifies every field of every content entity as reviewed or excluded with a reason; a new field fails the test. Questions are now listed (they can carry assumptions). Task order (comes after / alongside) is a row. 227 rows | `test_every_content_field_is_classified_exactly_once`, `test_every_covered_text_field_produces_rows` |
+| D: test | Factual and non-assertive sets asserted disjoint. Limitation documented: rules are keyed by ID, so reworded lines need a person to re-read the rule | `everyStudentLineAndChoiceIsClassified` |
+
+### Validation actually performed
+- `xcodebuild test`: **152 tests in 24 suites pass**, 4 consecutive runs (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero warnings. Liquid Glass linter: 0/0/0.
+- `python3 -I tools/test_source_review.py`: 12 tests pass. `docs/SOURCE-REVIEW.csv` regenerated: 227 rows, all "not reviewed"; a second run changes nothing.
+
+### Still not done
+- Device checks, VoiceOver, the usability session, and human source review (0 of 227).
+- Not submission-ready.

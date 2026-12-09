@@ -30,11 +30,67 @@ class Merge(unittest.TestCase):
         contacts = sum(len(r["contacts"]) for r in CONTENT["resources"])
         self.assertEqual(contacts, sum(1 for r in rows if r["kind"] == "contact"))
 
-    def test_coverage_includes_what_codex_listed(self):
+    def test_every_content_field_is_classified_exactly_once(self):
+        for kind, items in sr.entities(CONTENT).items():
+            policy = sr.FIELD_POLICY[kind]
+            self.assertFalse(policy["covered"] & set(policy["excluded"]), kind)
+            fields = set().union(*(set(i) for i in items)) if items else set()
+            self.assertEqual(fields, policy["covered"] | set(policy["excluded"]), kind)
+
+    def test_every_covered_text_field_produces_rows(self):
         ids = {r["id"] for r in sr.inventory(CONTENT)}
-        for prefix in (".ifMissing", "glossary.", ".whyItHelps", ".offers.", ".contactNote",
-                       "scopeMessages.", "rehearsal.start.text"):
-            self.assertTrue(any(prefix in i for i in ids), prefix)
+        fingerprint_only = {"optional", "poliToOnly", "provenance", "contactVerification", "sourceIDs", "sourceID",
+                            "kind", "label", "value", "taskIDs", "resourceIDs", "nodes", "contacts", "whatToBring",
+                            "nextMoves", "term", "name"}
+        for kind, policy in sr.FIELD_POLICY.items():
+            for field in policy["covered"] - fingerprint_only:
+                self.assertTrue(any(f".{field}" in i or f"+{field}" in i for i in ids), f"{kind}.{field}")
+
+    def edit_and_rerun(self, change):
+        changed = copy.deepcopy(CONTENT)
+        change(changed)
+        self.content.write_text(json.dumps(changed))
+        sr.run(self.content, self.sheet)
+
+    def test_a_scope_change_asks_for_a_recheck(self):
+        sr.run(self.content, self.sheet)
+        key = "story.nextMoves.submitted.sourcedNote"
+        self.review(key)
+        def change(c):
+            sid = c["story"]["nextMoves"]["submitted"]["sourceIDs"][0]
+            next(s for s in c["sources"] if s["id"] == sid)["scope"] += " (narrowed)"
+        self.edit_and_rerun(change)
+        self.assertEqual(self.rows()[key]["review_status"], sr.CHANGED)
+
+    def test_an_optional_flag_change_asks_for_a_recheck(self):
+        sr.run(self.content, self.sheet)
+        task = CONTENT["tasks"][0]
+        item = task["whatToBring"][0]
+        key = f"tasks.{task['id']}.whatToBring.{item['id']}.title+detail"
+        self.review(key)
+        self.edit_and_rerun(lambda c: c["tasks"][0]["whatToBring"][0].update(optional=not item.get("optional")))
+        r = self.rows()[key]
+        self.assertEqual(r["review_status"], sr.CHANGED)
+        self.assertIn(r["applicability"], ("optional", "required"))
+
+    def test_a_restored_row_is_rechecked_with_history(self):
+        sr.run(self.content, self.sheet)
+        key = "story.nextMoves.unsure.sourcedNote"
+        self.review(key, decision="keep")
+        self.edit_and_rerun(lambda c: c["story"]["nextMoves"].pop("unsure"))
+        self.assertEqual(self.rows()[key]["review_status"], sr.REMOVED)
+        self.edit_and_rerun(lambda c: None)                    # identical content restored
+        r = self.rows()[key]
+        self.assertEqual(r["review_status"], sr.REAPPEARED)
+        self.assertIn("Previous review by Kapil on 2027-01-10: keep", r["notes"])
+        self.assertEqual(r["supporting_passage"], "quoted passage")
+
+    def test_a_change_keeps_the_reviewers_name_in_history(self):
+        sr.run(self.content, self.sheet)
+        key = "story.nextMoves.submitted.sourcedNote"
+        self.review(key)
+        self.edit_and_rerun(lambda c: c["story"]["nextMoves"]["submitted"].update(sourcedNote="Changed."))
+        self.assertIn("Previous review by Kapil", self.rows()[key]["notes"])
 
     def test_a_second_run_keeps_unchanged_reviews(self):
         sr.run(self.content, self.sheet)
@@ -56,7 +112,7 @@ class Merge(unittest.TestCase):
         r = self.rows()[key]
         self.assertEqual(r["review_status"], sr.CHANGED)
         self.assertEqual((r["decision"], r["checked_on"]), ("", ""))
-        self.assertIn("Previous decision (2027-01-10): keep", r["notes"])
+        self.assertIn("Previous review by Kapil on 2027-01-10: keep", r["notes"])
         self.assertEqual(r["supporting_passage"], "quoted passage")
 
     def test_a_changed_source_url_also_counts_as_changed(self):

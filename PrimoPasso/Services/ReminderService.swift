@@ -8,7 +8,8 @@ enum ReminderAuthorization: Equatable, Sendable { case notDetermined, denied, au
 protocol NotificationScheduler: AnyObject {
     func authorization() async -> ReminderAuthorization
     func requestAuthorization() async -> Bool
-    func pendingIdentifiers() async -> [String]
+    /// Pending requests and their fire dates (nil if the date cannot be read).
+    func pendingFireDates() async -> [String: Date?]
     func add(id: String, title: String, body: String, fireDate: Date) async throws
     func remove(ids: [String])
 }
@@ -26,6 +27,19 @@ enum ReminderOutcome: Equatable, Sendable {
     /// The system did not answer within `responseTimeout`. The request stays queued in order and
     /// runs when the system responds; the screen does not wait for it.
     case delayed
+}
+
+/// The result of checking the system's pending reminders against the saved appointments.
+enum ReminderRepair: Equatable, Sendable {
+    /// The system holds exactly the reminders the saved appointments ask for.
+    case done
+    /// The check is queued behind a call the system has not answered. It still runs, in order.
+    case waiting
+    /// Notifications are off. Reminders show in the app only; nothing to retry.
+    case notificationsOff
+    /// Some chosen reminders are not scheduled and could not be added without asking the student
+    /// (permission not yet given, or an add failed). Offer a retry; never prompt on launch.
+    case needsRetry
 }
 
 /// Owns system notifications for recorded appointments.
@@ -186,21 +200,41 @@ final class ReminderService {
 
     private func isCurrent(_ op: Int, _ id: UUID) -> Bool { operations[id] == op }
 
-    /// Removes pending reminders for appointments that no longer exist or no longer want them.
-    /// `current` is read after the system answers, inside the queue, so an appointment saved
-    /// meanwhile is never treated as stale.
-    /// Returns whether it finished within `responseTimeout`; if not, it still runs, in order.
+    /// Brings the system's pending reminders in line with the saved appointments.
+    /// Always removes reminders nobody wants any more. With `restore`, it also re-adds chosen reminders
+    /// that are missing or have the wrong date (an add or an edit interrupted by the app closing), but
+    /// only if permission was already given: it never shows the permission prompt.
+    /// `current` is read when the check runs, inside the queue, so an appointment saved meanwhile is
+    /// never treated as stale, and anything queued behind this check corrects it afterwards.
+    /// Returns `.waiting` if it did not finish within `responseTimeout`; it still runs, in order.
     @discardableResult
-    func reconcile(current: @escaping @MainActor () -> [Appointment]) async -> Bool {
-        let queued = enqueue { [self] _ in
-            let pending = await scheduler.pendingIdentifiers()
-            let wanted = Set(current().filter { !$0.isSample }.flatMap { a in
-                a.reminders.map { Self.identifier(a.id, $0) }
-            })
-            let stale = pending.filter { $0.hasPrefix(Self.prefix) && !wanted.contains($0) }
+    func reconcile(current: @escaping @MainActor () -> [Appointment], restore: Bool = false) async -> ReminderRepair {
+        let queued = enqueue { [self] _ -> ReminderRepair in
+            let pending = await scheduler.pendingFireDates()
+            var wanted: [String: Date] = [:]
+            for a in current() where !a.isSample {
+                for (offset, date) in plannedReminders(for: a) { wanted[Self.identifier(a.id, offset)] = date }
+            }
+            let stale = pending.keys.filter { $0.hasPrefix(Self.prefix) && wanted[$0] == nil }
             if !stale.isEmpty { scheduler.remove(ids: stale) }
+            guard restore else { return .done }
+            let missing = wanted.filter { id, date in
+                guard case let scheduled?? = pending[id] else { return true }      // absent, or date unreadable
+                return abs(scheduled.timeIntervalSince(date)) >= 60                   // an edit that never landed
+            }
+            if missing.isEmpty { return .done }
+            switch await scheduler.authorization() {
+            case .denied: return .notificationsOff
+            case .notDetermined: return .needsRetry
+            case .authorized: break
+            }
+            var failed = false
+            for (id, date) in missing.sorted(by: { $0.key < $1.key }) {
+                do { try await scheduler.add(id: id, title: Self.title, body: Self.body, fireDate: date) } catch { failed = true }
+            }
+            return failed ? .needsRetry : .done
         }
-        return await finishes(queued.task)
+        do { return try await Deadline.run(responseTimeout) { await queued.task.value } } catch { return .waiting }
     }
 }
 
@@ -222,8 +256,12 @@ final class SystemNotificationScheduler: NotificationScheduler {
         (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    func pendingIdentifiers() async -> [String] {
-        await center.pendingNotificationRequests().map(\.identifier)
+    func pendingFireDates() async -> [String: Date?] {
+        var out: [String: Date?] = [:]
+        for r in await center.pendingNotificationRequests() {
+            out[r.identifier] = (r.trigger as? UNCalendarNotificationTrigger).flatMap { RomeTime.calendar.date(from: $0.dateComponents) }
+        }
+        return out
     }
 
     func add(id: String, title: String, body: String, fireDate: Date) async throws {

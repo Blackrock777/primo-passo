@@ -367,3 +367,25 @@ It also asked for a lighter step 1, cause and effect in step 2, and a usability 
    - Screenshots: Today in dark mode and at AX5.
 
 **Not done:** device checks, VoiceOver, usability test, and human source review (0/193). Not submission-ready.
+
+## 17. Stage 6c (2026-12-09): restart recovery, legacy repair, review fingerprints
+
+**Input:** Codex reviewed `9a3b7c3`.
+- **Resolved:** A and D.
+- **Partly open:** B (old saved data), C (fingerprints, restored rows, attribution) and E (restart recovery, and the wording overstated it).
+
+**Done:**
+- **Reminders (E):**
+  - At launch the app now compares the system's pending reminders, including their dates, with the saved appointments. It removes unwanted ones, and re-adds missing or wrong-dated ones only if permission already exists; launch never prompts.
+  - Otherwise Today offers "Set them now". The wording no longer overstates recovery.
+  - One queue observer at a time.
+- **Old saved data (B):** a load-time repair reopens only "come back" instructions that were marked done by recording an appointment that no longer exists. Today explains what happened.
+- **Source review (C):**
+  - The fingerprint covers applicability (required or optional, PoliTO-only) and source scope.
+  - A restored row is marked to recheck.
+  - History keeps the reviewer's name.
+  - Exact field coverage, with questions included: 227 rows.
+- **Rehearsal (D):** the test now asserts the two classification sets are disjoint, and the ID-keyed limitation is documented.
+- **Checks:** 152 Swift tests, 4 green runs; 12 Python tests; clean build; linter.
+
+**Not done:** device checks, VoiceOver, usability session, and human source review (0/227). Not submission-ready.

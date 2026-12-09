@@ -27,8 +27,18 @@ struct StoreHealthBanner: View {
         if model.remindersWaiting {
             NotebookCard {
                 Label("Reminder changes are waiting", systemImage: "bell.badge").font(.headline)
-                Text("The system has not answered yet. Your changes are applied in order as soon as it does; reopening the app also tidies them up. Your appointments here are up to date.")
+                Text("The system has not answered yet. Your changes are applied in order once it does. If the app is closed first, they are checked again when you reopen it, as long as the system responds. Your appointments here are up to date.")
                     .font(.subheadline)
+            }
+        }
+        if model.remindersNeedRetry {
+            NotebookCard {
+                Label("Some reminders are not set", systemImage: "bell.slash").font(.headline)
+                Text("They were chosen but not scheduled, for example because the app closed first. Your appointments are saved, and their reminders show in the app.")
+                    .font(.subheadline)
+                Button("Set them now") { Task { await model.retryReminders() } }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(!model.canWrite)
             }
         }
         if model.storeHealth != .ok {

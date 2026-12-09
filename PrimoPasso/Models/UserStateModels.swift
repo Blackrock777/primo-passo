@@ -188,6 +188,9 @@ struct StaffInstruction: Codable, Identifiable, Equatable, Sendable {
     var forAppointmentID: UUID? = nil
     /// "Bring a document": when the student wants it ready (optional, their choice, never computed).
     var prepareBy: CalendarDay? = nil
+    /// Set by the load-time repair when a "come back" was marked done by recording an appointment
+    /// that no longer exists (data from Stage 6). Cleared as soon as the student decides.
+    var recordedAppointmentMissing: Bool? = nil
 }
 
 /// The whole persisted personal state. Versioned for non-destructive migration.

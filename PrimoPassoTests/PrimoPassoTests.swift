@@ -62,7 +62,7 @@ final class FakeScheduler: NotificationScheduler {
         auth = grant ? .authorized : .denied
         return grant
     }
-    func pendingIdentifiers() async -> [String] { await pendingGate?.wait(); return Array(pending.keys) }
+    func pendingFireDates() async -> [String: Date?] { await pendingGate?.wait(); return pending.mapValues { $0 } }
     func add(id: String, title: String, body: String, fireDate: Date) async throws {
         await addGate?.wait()
         if failingIDs.contains(id) { throw Boom() }
@@ -1472,6 +1472,8 @@ private struct Boom: Error {}
 
     // Meaning rules written by hand from the displayed words, independent of patch / requires / claims.
     // Every student line and every choice must appear in exactly one of these lists.
+    // Limitation: these rules are keyed by ID. If the words under an existing ID change, a person must
+    // re-read the rule; the test cannot understand new wording by itself.
     private static let receiptTrue: @Sendable (SituationFacts) -> Bool = { $0.documents["permit-receipt"] == true }
     private static let receiptFalse: @Sendable (SituationFacts) -> Bool = { $0.documents["permit-receipt"] == false }
     private static let factualChoices: [String: @Sendable (SituationFacts) -> Bool] = [
@@ -1501,6 +1503,8 @@ private struct Boom: Error {}
             #expect(!Self.factualChoices.keys.contains(c.id))   // "Next line" moves on; it says nothing
         }
         let choiceIDs = Set(choices.filter { $0.label != "Next line" }.map(\.id))
+        #expect(Set(Self.factualChoices.keys).isDisjoint(with: Self.nonAssertiveChoices))   // exactly one class
+        #expect(Set(Self.factualLines.keys).isDisjoint(with: Self.nonAssertiveLines))
         #expect(choiceIDs == Set(Self.factualChoices.keys).union(Self.nonAssertiveChoices))
         let lineIDs = Set(scene.nodes.filter { $0.speaker == .student }.map(\.id))
         #expect(lineIDs == Set(Self.factualLines.keys).union(Self.nonAssertiveLines))
@@ -1741,6 +1745,34 @@ private struct Boom: Error {}
         #expect(!i.resolved && i.forAppointmentID == nil)
     }
 
+    @Test func aSavedStage6OrphanIsReopenedWithAnExplanationAndNothingElseChanges() throws {
+        var s = pilotState()
+        let orphan = StaffInstruction(id: UUID(), kind: .attendAppointment, detail: "fingerprints",
+                                      recordedOn: CalendarDay(year: 2027, month: 2, day: 1), resolved: true,
+                                      followUpAppointmentID: UUID())                  // appointment deleted by Stage 6
+        let keptAppt = Appointment(id: UUID(), title: "Questura", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 3, day: 3),
+                                   hour: 9, minute: 0, isSample: false, reminders: [])
+        let linked = StaffInstruction(id: UUID(), kind: .attendAppointment, detail: "", recordedOn: CalendarDay(year: 2027, month: 2, day: 1),
+                                      resolved: true, followUpAppointmentID: keptAppt.id)
+        let doneBring = StaffInstruction(id: UUID(), kind: .bringDocument, detail: "photos",
+                                         recordedOn: CalendarDay(year: 2027, month: 2, day: 1), resolved: true)
+        s.appointments = [keptAppt]
+        s.instructions = [orphan, linked, doneBring]
+        let url = tempURL()
+        try FileStateStore(url: url).save(s)                                          // a real saved file
+        let model = makeModel(FileStateStore(url: url))
+        let repaired = try #require(model.personal.instructions.first { $0.id == orphan.id })
+        #expect(!repaired.resolved && repaired.followUpAppointmentID == nil && repaired.recordedAppointmentMissing == true)
+        #expect(model.personal.instructions.first { $0.id == linked.id } == linked)    // untouched
+        #expect(model.personal.instructions.first { $0.id == doneBring.id } == doneBring)
+        let plan = engine.plan(state: model.personal, clock: model.clock)
+        #expect(plan.primary.kind == .instruction(orphan.id))
+        #expect(plan.primary.reason.contains("no longer in the app"))
+        #expect(try FileStateStore(url: url).load().instructions.first { $0.id == orphan.id }?.resolved == false)   // saved
+        #expect(model.setInstructionResolved(orphan.id, true))                         // dismissed explicitly
+        #expect(model.personal.instructions.first { $0.id == orphan.id }?.recordedAppointmentMissing == nil)
+    }
+
     @Test func instructionsSavedBeforeStage6StillLoad() throws {
         let json = #"{"id":"\#(UUID().uuidString)","kind":"bringDocument","detail":"x","recordedOn":{"year":2027,"month":2,"day":1},"resolved":false}"#
         let i = try JSONDecoder().decode(StaffInstruction.self, from: Data(json.utf8))
@@ -1771,7 +1803,7 @@ private struct Boom: Error {}
         let a = appt(day: 20)
         #expect(await model.saveAppointment(a) == .delayed)
         #expect(model.deleteAppointment(a.id))                       // returns at once
-        #expect(await model.reminders.reconcile { [] } == false)     // bounded, not finished
+        #expect(await model.reminders.reconcile { [] } == .waiting)  // bounded, not finished
         while !model.remindersWaiting { try await Task.sleep(for: .milliseconds(20)) }
         fake.addGate?.open()                                         // the late completion arrives
         await model.reminders.drained()
@@ -1794,23 +1826,95 @@ private struct Boom: Error {}
         #expect(fake.pending.isEmpty)
     }
 
-    /// The app closed while cleanup was waiting. On the next launch the system still holds the old
-    /// reminders; launch reconciliation removes them.
-    @Test func reopeningTheAppFinishesAnInterruptedCleanup() async throws {
+    // Restart recovery. Each test leaves the "system" (a fake that outlives the first launch) in the
+    // exact state an interrupted operation would, then relaunches with a fresh model on the same store.
+    private func relaunch(_ store: StateStore, system: FakeScheduler) async -> AppModel {
+        let m = makeModel(store, scheduler: system)
+        await m.reconcileReminders()
+        return m
+    }
+
+    /// Interrupted deletion: a launch check was stuck, the delete's cancel queued behind it, the app quit.
+    @Test func restartFinishesAnInterruptedDeletion() async throws {
         let store = InMemoryStateStore(pilotState())
-        let stuck = FakeScheduler(); stuck.auth = .authorized
-        let first = makeModel(store, scheduler: stuck)
-        let a = appt(day: 20)
-        _ = await first.saveAppointment(a)
-        stuck.addGate = Gate()
-        first.reminders.responseTimeout = .milliseconds(50)
-        #expect(first.deleteAppointment(a.id))                      // cancel queued; never runs: the app quits
         let system = FakeScheduler(); system.auth = .authorized
-        system.pending = Dictionary(uniqueKeysWithValues: ReminderService.identifiers(for: a.id).map { ($0, Date()) })
-        let relaunched = makeModel(store, scheduler: system)
-        await relaunched.reconcileReminders()
-        #expect(system.pending.isEmpty)
-        stuck.addGate?.open()
+        let first = makeModel(store, scheduler: system)
+        first.reminders.responseTimeout = .milliseconds(50)
+        let a = appt(day: 20)
+        #expect(await first.saveAppointment(a) == .scheduled(2))
+        system.pendingGate = Gate()
+        let stuck = Task { await first.reminders.reconcile { [] } }          // never answers
+        await system.pendingGate?.untilWaiting()
+        #expect(first.deleteAppointment(a.id))                                // cancel queued behind it
+        #expect(system.pending.count == 2)                                    // the app quits here
+        let after = FakeScheduler(); after.auth = .authorized; after.pending = system.pending
+        let relaunched = await relaunch(store, system: after)
+        #expect(after.pending.isEmpty)
+        #expect(!relaunched.remindersNeedRetry)
+        system.pendingGate?.open(); _ = await stuck.value
+    }
+
+    /// Interrupted initial scheduling: the first add never returned, nothing was scheduled.
+    @Test func restartRestoresAnInterruptedFirstScheduling() async throws {
+        let store = InMemoryStateStore(pilotState())
+        let system = FakeScheduler(); system.auth = .authorized; system.addGate = Gate()
+        let first = makeModel(store, scheduler: system)
+        first.reminders.responseTimeout = .milliseconds(50)
+        let a = appt(day: 20)
+        #expect(await first.saveAppointment(a) == .delayed)
+        #expect(system.pending.isEmpty)                                       // the app quits here
+        let after = FakeScheduler(); after.auth = .authorized
+        let relaunched = await relaunch(store, system: after)
+        let planned = Dictionary(uniqueKeysWithValues: relaunched.reminders.plannedReminders(for: a).map {
+            (ReminderService.identifier(a.id, $0.0), $0.1) })
+        #expect(after.pending == planned)
+        #expect(after.requestCount == 0)
+        system.addGate?.open()
+    }
+
+    /// Interrupted date change: the edit was queued behind a stuck call; the old dates (same IDs) remained.
+    @Test func restartReplacesRemindersLeftWithAnOldDate() async throws {
+        let store = InMemoryStateStore(pilotState())
+        let system = FakeScheduler(); system.auth = .authorized
+        let first = makeModel(store, scheduler: system)
+        first.reminders.responseTimeout = .milliseconds(50)
+        var a = appt(day: 20)
+        #expect(await first.saveAppointment(a) == .scheduled(2))
+        system.pendingGate = Gate()
+        let stuck = Task { await first.reminders.reconcile { [] } }
+        await system.pendingGate?.untilWaiting()
+        a.day = CalendarDay(year: 2027, month: 2, day: 24)
+        #expect(await first.saveAppointment(a) == .delayed)                   // saved; reminders not moved
+        let old = system.pending                                              // the app quits here
+        let after = FakeScheduler(); after.auth = .authorized; after.pending = old
+        let relaunched = await relaunch(store, system: after)
+        let planned = Dictionary(uniqueKeysWithValues: relaunched.reminders.plannedReminders(for: a).map {
+            (ReminderService.identifier(a.id, $0.0), $0.1) })
+        #expect(Set(after.pending.keys) == Set(old.keys))                      // same IDs
+        #expect(after.pending == planned)                                     // new dates
+        system.pendingGate?.open(); _ = await stuck.value
+    }
+
+    /// Without permission, launch never prompts: it offers "Set them now", and only that may prompt.
+    @Test func restartNeverPromptsAndOffersARetry() async throws {
+        var state = pilotState()
+        let a = appt(day: 20)
+        state.appointments = [a]
+        let store = InMemoryStateStore(state)
+        let after = FakeScheduler()                                           // permission not yet asked
+        let relaunched = await relaunch(store, system: after)
+        #expect(after.requestCount == 0 && after.pending.isEmpty)
+        #expect(relaunched.remindersNeedRetry)
+        await relaunched.retryReminders()                                     // the student tapped it
+        #expect(after.requestCount == 1 && after.pending.count == 2)
+        #expect(!relaunched.remindersNeedRetry)
+    }
+
+    @Test func restartRespectsNotificationsBeingOff() async throws {
+        var state = pilotState(); state.appointments = [appt(day: 20)]
+        let after = FakeScheduler(); after.auth = .denied
+        let relaunched = await relaunch(InMemoryStateStore(state), system: after)
+        #expect(!relaunched.remindersNeedRetry && after.pending.isEmpty)
     }
 
     /// Only the request that opened the permission prompt waits past the deadline.
