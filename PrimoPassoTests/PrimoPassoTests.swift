@@ -28,16 +28,32 @@ private func tempURL() -> URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("pp-\(UUID().uuidString)/personal-state.json")
 }
 
+/// Holds async work at a known point, so a test can act while it is suspended.
+@MainActor
+final class Gate {
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var isOpen = false
+    var waiting: Int { waiters.count }
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+    func open() { isOpen = true; waiters.forEach { $0.resume() }; waiters = [] }
+    func untilWaiting(_ n: Int = 1) async { while waiters.count < n { await Task.yield() } }
+}
+
 @MainActor
 final class FakeScheduler: NotificationScheduler {
     var auth: ReminderAuthorization = .notDetermined
     var grant = true
     var requestCount = 0
     var pending: [String: Date] = [:]
+    var authorizationGate: Gate?
+    var pendingGate: Gate?
 
-    func authorization() async -> ReminderAuthorization { auth }
+    func authorization() async -> ReminderAuthorization { await authorizationGate?.wait(); return auth }
     func requestAuthorization() async -> Bool { requestCount += 1; auth = grant ? .authorized : .denied; return grant }
-    func pendingIdentifiers() async -> [String] { Array(pending.keys) }
+    func pendingIdentifiers() async -> [String] { await pendingGate?.wait(); return Array(pending.keys) }
     func add(id: String, title: String, body: String, fireDate: Date) async throws { pending[id] = fireDate }
     func remove(ids: [String]) { ids.forEach { pending[$0] = nil } }
 }
@@ -334,6 +350,63 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
     }
 }
 
+@Suite @MainActor struct FactsAndProgressAgree {
+    @Test func cardAnswerUpdatesMyJourneyAndBack() throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        #expect(model.updateFacts(SituationFacts(permitApplicationSubmitted: true)))
+        #expect(model.personal.status(of: "permit-submit") == .submitted)
+        #expect(model.personal.status(of: "permit-prepare") == .completed)
+        #expect(model.updateFacts(SituationFacts(permitApplicationSubmitted: false)))
+        #expect(model.personal.status(of: "permit-submit") == .notStarted)
+        #expect(model.setStatus(.submitted, for: "permit-submit"))
+        #expect(model.setStatus(.preparing, for: "permit-submit"))
+        #expect(model.personal.facts.permitApplicationSubmitted == false)
+        let card = PhraseCardBuilder.build(facts: model.personal.facts, library: try loadContent().phrases)
+        #expect(!card.text.contains("I have submitted"))
+    }
+
+    @Test func issuedAndNotAppliedCannotBothStand() throws {
+        let pack = try loadContent()
+        var s = pilotState()
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: false), in: &s, content: pack)
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: false, permitIssued: true), in: &s, content: pack)
+        #expect(s.facts.permitIssued == true && s.facts.permitApplicationSubmitted == nil)   // the newer answer wins
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: false, permitIssued: true), in: &s, content: pack)
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: false, permitIssued: true), in: &s, content: pack)
+        #expect(!(s.facts.permitIssued == true && s.facts.permitApplicationSubmitted == false))
+    }
+
+    @Test func firstTaxCodeAndDoneDoNotContradict() throws {
+        let pack = try loadContent()
+        var s = pilotState()
+        try StateTransitions.setStatus(.completed, for: "tax-code", in: &s, content: pack)
+        #expect(s.facts.firstTaxCodeRequest == false)
+        try StateTransitions.setStatus(.preparing, for: "tax-code", in: &s, content: pack)
+        #expect(s.facts.firstTaxCodeRequest == nil)             // "done" was undone, so unknown again
+        try StateTransitions.setStatus(.completed, for: "tax-code", in: &s, content: pack)
+        try StateTransitions.setFacts(SituationFacts(firstTaxCodeRequest: true), in: &s, content: pack)
+        #expect(s.status(of: "tax-code") == nil)
+    }
+
+    @Test func referenceRoutesKeepFactsWithoutTrackingTasks() throws {
+        var s = JourneyState(); s.profile.situation = .euEEASwiss
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: true), in: &s, content: try loadContent())
+        #expect(s.facts.permitApplicationSubmitted == true)
+        #expect(s.progress.isEmpty)
+    }
+
+    @Test(arguments: [("notStarted", "submitted", true), ("submitted", "preparing", false), ("preparingKit", "waiting", true)])
+    func migratedV1StatusesAndFactsAgree(stage: String, submitStatus: String, submitted: Bool) throws {
+        let v1 = """
+        {"schemaVersion":1,"profile":{"city":"turin","situation":"nonEUStudyVisaD","stayLength":"moreThan90Days","permitStage":"\(stage)"},
+         "progress":{"permit-submit":{"status":"\(submitStatus)","checklist":{}}}}
+        """
+        let s = try StateMigrator.migrate(Data(v1.utf8))
+        #expect(s.facts.permitApplicationSubmitted == submitted)
+        if submitted { #expect(s.status(of: "permit-prepare") == .completed) }
+    }
+}
+
 // MARK: - Situation card
 
 @Suite struct SituationCard {
@@ -376,14 +449,38 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         let pack = try loadContent()
         var s = pilotState()
         s.facts.documents = ["passport": true, "visa": true]
-        let passportItem = try #require(pack.task("tax-code")?.whatToBring.first { $0.documentID == "passport" })
-        StateTransitions.setHas(false, item: passportItem, taskID: "tax-code", in: &s)
+        let passportItem = try #require(pack.task("permit-submit")?.whatToBring.first { $0.documentID == "passport" })
+        StateTransitions.setHas(false, item: passportItem, taskID: "permit-submit", in: &s)
         let card = PhraseCardBuilder.build(facts: s.facts, library: pack.phrases)
         #expect(!card.text.contains("passport"))
         #expect(card.text.contains("my study visa"))
-        // The same fact is read by every checklist that needs the passport.
-        let submitItem = try #require(pack.task("permit-submit")?.whatToBring.first { $0.documentID == "passport" })
-        #expect(JourneyEngine.has(submitItem, taskID: "permit-submit", in: s) == false)
+    }
+
+    @Test func broadChecklistItemsNeverConfirmAPassport() throws {
+        let pack = try loadContent()
+        var s = pilotState()
+        // "Passport or national ID" and "All original documents" are not the passport fact.
+        for (task, id) in [("tax-code", "tc-passport"), ("questura-fingerprinting", "qf-originals")] {
+            let item = try #require(pack.task(task)?.whatToBring.first { $0.id == id })
+            #expect(item.documentID == nil, "\(id)")
+            StateTransitions.setHas(true, item: item, taskID: task, in: &s)
+        }
+        #expect(s.facts.documents["passport"] == nil)
+        #expect(!PhraseCardBuilder.build(facts: s.facts, library: pack.phrases).text.contains("passport"))
+        for t in pack.tasks {
+            for item in t.whatToBring where item.documentID != nil {
+                #expect(!item.title.contains(" or ") && !item.title.hasPrefix("All "), "\(item.id) is too broad to share a fact")
+            }
+        }
+    }
+
+    @Test func sentencesCarryTheirMeaning() throws {
+        let card = PhraseCardBuilder.build(facts: SituationFacts(newlyArrived: true, firstTaxCodeRequest: true,
+                                                                 permitApplicationSubmitted: true, permitIssued: false),
+                                           library: try loadContent().phrases)
+        #expect(card.sentences(about: [.permit]).map(\.text) == ["I have submitted my residence-permit application.",
+                                                                "My residence permit has not yet been issued."])
+        #expect(card.sentences(about: [.closing]).count == 1)
     }
 }
 
@@ -417,6 +514,32 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         let node = try #require(scene.node(s.nodeID))
         #expect(Set(node.glossaryIDs).isSuperset(of: ["permesso", "application", "ricevuta"]))
         #expect(s.proposed.isEmpty)
+    }
+
+    @Test func noneOfTheseDoesNotClaimNoApplication() throws {
+        let scene = try loadContent().rehearsal
+        var s = RehearsalEngine.start(scene)
+        s = try #require(RehearsalEngine.choose("unsure", state: s, scene: scene))
+        s = try #require(RehearsalEngine.choose("unsure-none", state: s, scene: scene))
+        #expect(s.proposed.isEmpty)
+        #expect(s.proposed.permitApplicationSubmitted == nil)
+    }
+
+    @Test func nothingIsHandedOverUnlessPossessionIsConfirmed() throws {
+        let scene = try loadContent().rehearsal
+        for n in scene.nodes { #expect(!n.text.localizedCaseInsensitiveContains("here it is"), "\(n.id)") }
+        for n in scene.nodes {
+            for c in n.choices where c.label.localizedCaseInsensitiveContains("with me") && c.label.hasPrefix("Yes") {
+                #expect(c.patch?.documentHave == true, "\(c.id) claims the document is with the student")
+            }
+        }
+    }
+
+    @Test func everyQuestionHasAnHonestAnswerForSomeoneUnsure() throws {
+        let scene = try loadContent().rehearsal
+        for n in scene.nodes where !n.ends {
+            #expect(!RehearsalEngine.honestChoices(n, facts: SituationFacts()).isEmpty, "\(n.id)")
+        }
     }
 
     @Test func missingReceiptBranchAndBackAreExact() throws {
@@ -503,6 +626,22 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         #expect(model.notice?.title == "Couldn't delete")
     }
 
+    @MainActor @Test func saveDuringDeleteCannotRestoreDeletedData() async throws {
+        var seeded = pilotState()
+        seeded.savedQuestions = [SavedQuestion(id: UUID(), resourceID: "pisa", text: "Old question")]
+        let store = InMemoryStateStore(seeded)
+        let fake = FakeScheduler(); fake.pendingGate = Gate()
+        let model = makeModel(store, scheduler: fake)
+        let deleting = Task { await model.deletePersonalData() }
+        await fake.pendingGate?.untilWaiting()                // delete is suspended, removing reminders
+        #expect(model.saveQuestion("New question", resourceID: SavedQuestion.ownQuestion))
+        fake.pendingGate?.open()
+        #expect(await deleting.value)
+        let saved = try store.load()
+        #expect(saved.savedQuestions.map(\.text) == ["New question"])
+        #expect(saved.profile == StudentProfile())
+    }
+
     @Test func deleteRemovesRecoveryCopies() throws {
         let url = tempURL()
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -524,12 +663,12 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         let model = makeModel(store)
         model.startStory()
         let demo = try #require(model.demo)
-        for item in demo.checklistTask?.whatToBring ?? [] { demo.setHas(true, item: item) }
-        demo.facts = SituationFacts(permitApplicationSubmitted: true)
-        demo.choose("have-permit"); demo.applyRehearsalFacts()
-        demo.saveSampleAppointment()
-        demo.saveQuestion("Who can help?", resourceID: "pisa")
-        demo.go(to: .reflection)
+        demo.answerTaxCode(.firstRequest)
+        demo.answerPermit(.hasPermit)
+        demo.facts.documents["passport"] = true
+        demo.choose("have-permit")
+        demo.saveSupportQuestion()
+        demo.go(to: .close)
         demo.reset()
         model.returnToLaunch()
         model.startStory()
@@ -629,6 +768,33 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         #expect(model.personal.appointments.isEmpty)
     }
 
+    @Test func deleteDuringPermissionCheckSchedulesNothing() async {
+        let fake = FakeScheduler(); fake.authorizationGate = Gate()
+        let model = pilotModel(fake)
+        let a = appt()
+        let saving = Task { await model.saveAppointment(a) }
+        await fake.authorizationGate?.untilWaiting()
+        #expect(model.deleteAppointment(a.id))
+        fake.authorizationGate?.open()
+        #expect(await saving.value == .superseded)
+        #expect(fake.pending.isEmpty)
+    }
+
+    @Test func olderEditCannotOverwriteNewerReminders() async {
+        let fake = FakeScheduler(); fake.authorizationGate = Gate()
+        let model = pilotModel(fake)
+        var a = appt()
+        let first = Task { await model.saveAppointment(a) }
+        await fake.authorizationGate?.untilWaiting(1)
+        a.reminders = [.morningOf]
+        let second = Task { await model.saveAppointment(a) }
+        await fake.authorizationGate?.untilWaiting(2)
+        fake.authorizationGate?.open()
+        #expect(await first.value == .superseded)
+        #expect(await second.value == .scheduled(1))
+        #expect(Array(fake.pending.keys) == [ReminderService.identifier(a.id, .morningOf)])
+    }
+
     @Test func reconcileRemovesOrphans() async {
         let fake = FakeScheduler()
         fake.pending = ["appt-\(UUID().uuidString)-morningOf": Date(), "other-app-thing": Date()]
@@ -695,9 +861,14 @@ private struct FakeClassifier: WorryClassifier {
     var answer: String?
     var error: (any Error)?
     var delay: Duration = .zero
+    /// Simulates a model call that keeps running after it is cancelled.
+    var ignoresCancellation = false
     func availability() async -> ClassifierAvailability { status }
     func classify(_ worry: String, topics: [HelpTopic]) async throws -> String? {
-        if delay > .zero { try await Task.sleep(for: delay) }
+        if ignoresCancellation {
+            let d = delay
+            await Task.detached { try? await Task.sleep(for: d) }.value
+        } else if delay > .zero { try await Task.sleep(for: delay) }
         if let error { throw error }
         return answer
     }
@@ -739,7 +910,47 @@ private struct Boom: Error {}
         #expect(failing.outcome == .matched(topicID: "health", method: .keywords))
         let slow = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .seconds(5)), timeout: .milliseconds(50))
         await slow.submit("nothing relevant here", topics: topics)
-        #expect(slow.outcome == .noMatch(note: "The on-device model could not help this time."))
+        #expect(slow.outcome == .noMatch(note: "The on-device model took too long."))
+    }
+
+    @Test func timeoutHoldsEvenWhenTheModelIgnoresCancellation() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .seconds(3), ignoresCancellation: true),
+                            timeout: .milliseconds(50))
+        let started = ContinuousClock.now
+        await r.submit("nothing relevant here", topics: topics)
+        #expect(ContinuousClock.now - started < .seconds(1))
+        #expect(r.outcome == .noMatch(note: "The on-device model took too long."))
+    }
+
+    @Test func cancellationNeverLeavesTheScreenWorking() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .seconds(5)), timeout: .seconds(10))
+        let lookup = Task { await r.submit("where do I sleep", topics: topics) }
+        while r.outcome != .working { await Task.yield() }
+        lookup.cancel()
+        await lookup.value
+        #expect(r.outcome == .idle)
+    }
+
+    @Test func editingTheQuestionClearsTheOldAnswer() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing"))
+        await r.submit("where do I sleep", topics: topics)
+        r.textChanged("where do I sleep ")                 // same question
+        #expect(r.outcome == .matched(topicID: "housing", method: .onDevice))
+        r.textChanged("where do I sleep tonight")
+        #expect(r.outcome == .idle)
+    }
+
+    @Test func aLateAnswerForAnEditedQuestionIsDropped() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .milliseconds(200)))
+        let lookup = Task { await r.submit("where do I sleep", topics: topics) }
+        while r.outcome != .working { await Task.yield() }
+        r.textChanged("questura photos")
+        await lookup.value
+        #expect(r.outcome == .idle)
     }
 
     @Test func ambiguousKeywordsAreNotGuessed() throws {
@@ -764,7 +975,106 @@ private struct Boom: Error {}
         #expect(p.story.momentReconstructionNote.contains("not a transcript"))
     }
 
-    @Test func pacingStaysWithinThreeMinutes() {
-        #expect(DemoSession.Chapter.allCases.map(\.targetSeconds).reduce(0, +) <= 180)
+    /// Design targets only. Real timing comes from the usability test in docs/USABILITY-TEST.md.
+    @Test func designTargetsFitTheStoryAndButtonsSayWhatHappens() {
+        let total = DemoSession.Chapter.allCases.map(\.targetSeconds).reduce(0, +)
+        #expect((150...170).contains(total))
+        let labels = DemoSession.Chapter.allCases.map(\.forwardLabel)
+        #expect(Set(labels).count == labels.count)
+        #expect(!labels.contains("Continue"))
+    }
+}
+
+@Suite @MainActor struct DemoStory {
+    private func session() throws -> DemoSession {
+        DemoSession(content: try loadContent(), clock: clock(2027, 2, 10))
+    }
+
+    @Test func branchFollowsConfirmedFacts() {
+        #expect(DemoBranch.from(SituationFacts()) == .unsure)
+        #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: false)) == .notApplied)
+        #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: true)) == .submitted)
+        #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: true, permitIssued: true)) == .issued)
+        #expect(DemoBranch.from(SituationFacts(firstTaxCodeRequest: false, permitIssued: true)) == .hasTaxCode)
+    }
+
+    @Test(arguments: [(DemoSession.PermitAnswer.notApplied, DemoBranch.notApplied),
+                      (.appliedWithReceipt, .submitted), (.hasPermit, .issued), (.notSure, .unsure)])
+    func everyAnswerLeadsToItsOwnNextMove(answer: DemoSession.PermitAnswer, branch: DemoBranch) throws {
+        let d = try session()
+        d.answerTaxCode(.firstRequest)
+        d.answerPermit(answer)
+        #expect(d.permitAnswer == answer)
+        #expect(d.branch == branch)
+        let move = try #require(d.move)
+        // Permit preparation is advised only when no application has been made.
+        #expect(move.action.contains("permit kit") == (branch == .notApplied))
+    }
+
+    @Test func theAnswerIsChosenByMeaningNotPosition() throws {
+        let d = try session()
+        d.answerTaxCode(.firstRequest)
+        d.answerPermit(.appliedWithReceipt)
+        #expect(d.permitAnswerText == "I have submitted my residence-permit application. My residence permit has not yet been issued. These are the documents I currently have: my permit-application receipt.")
+        #expect(!d.permitAnswerText.contains("tax code"))
+        d.answerPermit(.notSure)
+        #expect(d.permitAnswerText == d.content.story.unsureAnswer)
+    }
+
+    @Test func rehearsalOffersOnlyHonestAnswers() throws {
+        let d = try session()
+        d.answerPermit(.hasPermit)
+        #expect(d.honestChoices.map(\.id) == ["have-permit", "unsure"])
+        d.answerPermit(.notSure)
+        #expect(d.honestChoices.map(\.id) == ["unsure"])
+        d.choose("submitted")                                  // not offered, so refused
+        #expect(d.rehearsal.nodeID == "start")
+        d.choose("unsure")
+        #expect(d.honestChoices.map(\.id) == ["unsure-none", "unsure-still"])
+    }
+
+    @Test func receiptPossessionMustBeConfirmedToHandItOver() throws {
+        let d = try session()
+        d.answerPermit(.appliedWithReceipt)
+        d.choose("submitted"); d.choose("submitted-continue")
+        #expect(d.honestChoices.map(\.id) == ["receipt-yes", "receipt-unsure"])
+        d.facts.documents["permit-receipt"] = nil               // changed in "More details"
+        #expect(d.rehearsal.nodeID == "start")                  // facts changed: the rehearsal starts again
+    }
+
+    @Test func alreadyHavingATaxCodeChangesTheNextMove() throws {
+        let d = try session()
+        d.answerTaxCode(.alreadyHasOne)
+        d.answerPermit(.notApplied)
+        #expect(d.branch == .hasTaxCode)
+        #expect(d.move?.action.contains("already has") == true)
+    }
+
+    @Test func newSentencesAreMarked() throws {
+        let d = try session()
+        d.answerTaxCode(.firstRequest)
+        #expect(d.newSentences == ["I would like to request my first Italian tax code."])
+        d.answerPermit(.appliedWithReceipt)
+        #expect(d.newSentences.count == 3)                      // submitted, not issued, receipt
+        d.answerTaxCode(.notSure)
+        #expect(d.newSentences.isEmpty)
+        #expect(d.taxCodeAnswer == .notSure)
+    }
+}
+
+@Suite struct ReadAloud {
+    @Test func aLateCancellationFromOldPlaybackIsIgnored() {
+        let old = [NSObject(), NSObject()], new = [NSObject(), NSObject()]
+        var batch = SpeechBatch()
+        batch.start(old.map(ObjectIdentifier.init))
+        batch.stop()
+        batch.start(new.map(ObjectIdentifier.init))
+        batch.cancelled(ObjectIdentifier(old[0]))               // delivered after the new playback began
+        #expect(batch.isSpeaking)
+        batch.finished(ObjectIdentifier(new[0]))
+        #expect(batch.isSpeaking)
+        batch.finished(ObjectIdentifier(new[1]))
+        #expect(!batch.isSpeaking)
+        withExtendedLifetime(old) {}
     }
 }

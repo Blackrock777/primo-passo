@@ -1,49 +1,82 @@
 import Foundation
 import Observation
 
+/// Which authored next move fits the demo student's confirmed facts. Pure and unit-tested.
+/// The order matters: an existing tax code or an issued permit changes the advice more than anything else.
+enum DemoBranch: String, CaseIterable, Sendable {
+    case hasTaxCode = "has-tax-code"
+    case issued
+    case submitted
+    case notApplied = "not-applied"
+    case unsure
+
+    static func from(_ facts: SituationFacts) -> DemoBranch {
+        if facts.firstTaxCodeRequest == false { return .hasTaxCode }
+        if facts.permitIssued == true { return .issued }
+        if facts.permitApplicationSubmitted == true { return .submitted }
+        if facts.permitApplicationSubmitted == false { return .notApplied }
+        return .unsure
+    }
+}
+
 /// Everything the three-minute story changes lives here, in memory, with its own store.
 /// It has no reference to the personal store, so finishing the demo cannot mark real tasks done.
-/// It reuses the same card builder, transitions and engine as personal mode.
+/// It reuses the same card builder, transitions and rehearsal engine as personal mode.
 @MainActor @Observable
 final class DemoSession {
     enum Chapter: Int, CaseIterable {
-        case moment, words, rehearse, prepare, support, reflection
+        case encounter, explain, rehearse, nextMove, close
 
         var title: String {
             switch self {
-            case .moment: "The moment"
-            case .words: "Find the words"
-            case .rehearse: "Rehearse the counter"
-            case .prepare: "Prepare"
-            case .support: "Find your people"
-            case .reflection: "Your next move"
+            case .encounter: "At the counter"
+            case .explain: "Find Sam's explanation"
+            case .rehearse: "Rehearse the answer"
+            case .nextMove: "Leave with the next move"
+            case .close: "Back at the counter"
             }
         }
-        /// Product pacing target, not a timer.
+        /// What the main button does next. Named, so "Continue" never hides what happens.
+        var forwardLabel: String {
+            switch self {
+            case .encounter: "Help Sam answer"
+            case .explain: "Rehearse with this card"
+            case .rehearse: "See Sam's next move"
+            case .nextMove: "Back to the counter"
+            case .close: "Start my journey"
+            }
+        }
+        /// Design target for observed first-time use. Not a timer, and not evidence of completion time.
         var targetSeconds: Int {
             switch self {
-            case .moment: 25
-            case .words: 35
-            case .rehearse: 40
-            case .prepare: 25
-            case .support: 25
-            case .reflection: 20
+            case .encounter: 20
+            case .explain: 35
+            case .rehearse: 45
+            case .nextMove: 35
+            case .close: 15
             }
         }
+    }
+
+    /// The tax-code question in "Find Sam's explanation".
+    enum TaxCodeAnswer: CaseIterable, Sendable { case firstRequest, alreadyHasOne, notSure }
+
+    /// The permit question. Each answer is one authored situation; "Not sure" confirms nothing.
+    enum PermitAnswer: CaseIterable, Sendable {
+        case notApplied, appliedWithReceipt, hasPermit, notSure
     }
 
     let content: ContentPack
     let clock: AppClock
     let store: StateStore
 
-    var chapter: Chapter = .moment
+    var chapter: Chapter = .encounter
     private(set) var state: JourneyState
-    var rehearsal: RehearsalState
-    var rehearsalFactsApplied = false
-    var permitPreparationRevealed = false
-    /// Glossary terms the judge has decoded in the opening scene.
-    var decodedTerms: Set<String> = []
-    var sampleAppointment: Appointment? { state.appointments.first }
+    private(set) var rehearsal: RehearsalState
+    private var answeredTaxCode = false
+    private var answeredPermit = false
+    /// The sentences the latest answer added to the card, so the screen can point at them.
+    private(set) var newSentences: Set<String> = []
 
     init(content: ContentPack, clock: AppClock = SystemClock(), store: StateStore = InMemoryStateStore()) {
         self.content = content
@@ -59,107 +92,151 @@ final class DemoSession {
         s.profile = StudentProfile(city: .turin, institution: .polito, situation: .nonEUStudyVisaD,
                                    stayLength: .moreThan90Days,
                                    arrivalDay: RomeTime.calendarDay(for: clock.now).adding(days: -2))
-        s.progress["tax-code"] = TaskProgress(status: .preparing)
         return s
     }
 
+    var name: String { content.story.demoStudentName }
+
+    /// All facts, for the optional "More details" form. Changes go through the same transitions as personal mode.
     var facts: SituationFacts {
         get { state.facts }
-        set { state.facts = newValue; persist() }
+        set { update { $0 = newValue } }
     }
 
     var phraseCard: PhraseCard { PhraseCardBuilder.build(facts: state.facts, library: content.phrases) }
-    var checklistTask: JourneyTask? { content.task(content.story.demoChecklistTaskID) }
 
-    func has(_ item: ChecklistItem) -> Bool? {
-        guard let t = checklistTask else { return nil }
-        return JourneyEngine.has(item, taskID: t.id, in: state)
+    // MARK: Find the explanation
+
+    /// Read back from the facts, so an edit in "More details" is reflected in the selected answer.
+    var taxCodeAnswer: TaxCodeAnswer? {
+        switch state.facts.firstTaxCodeRequest {
+        case true?: .firstRequest
+        case false?: .alreadyHasOne
+        case nil: answeredTaxCode ? .notSure : nil
+        }
     }
 
-    var missingItems: [ChecklistItem] { (checklistTask?.whatToBring ?? []).filter { has($0) == false } }
+    var permitAnswer: PermitAnswer? {
+        let f = state.facts, receipt = f.documents["permit-receipt"]
+        if f.permitIssued == true { return .hasPermit }
+        if f.permitApplicationSubmitted == true && f.permitIssued == false && receipt == true { return .appliedWithReceipt }
+        if f.permitApplicationSubmitted == false && receipt != true { return .notApplied }
+        if f.permitApplicationSubmitted == nil && f.permitIssued == nil && answeredPermit { return .notSure }
+        return nil
+    }
 
-    var nextActionPlan: NextActionPlan { JourneyEngine(content: content).plan(state: state, clock: clock) }
+    func answerTaxCode(_ answer: TaxCodeAnswer) {
+        answeredTaxCode = true
+        update { f in
+            f.firstTaxCodeRequest = switch answer { case .firstRequest: true; case .alreadyHasOne: false; case .notSure: nil }
+        }
+    }
+
+    func answerPermit(_ answer: PermitAnswer) {
+        answeredPermit = true
+        update { f in
+            switch answer {
+            case .notApplied:
+                f.permitApplicationSubmitted = false; f.permitIssued = nil; f.documents["permit-receipt"] = nil
+            case .appliedWithReceipt:
+                f.permitApplicationSubmitted = true; f.permitIssued = false; f.documents["permit-receipt"] = true
+            case .hasPermit:
+                f.permitApplicationSubmitted = nil; f.permitIssued = true; f.documents["permit-receipt"] = nil
+            case .notSure:
+                f.permitApplicationSubmitted = nil; f.permitIssued = nil; f.documents["permit-receipt"] = nil
+            }
+        }
+    }
+
+    private func update(_ change: (inout SituationFacts) -> Void) {
+        let before = Set(phraseCard.sentences.map(\.text))
+        var f = state.facts
+        change(&f)
+        try? StateTransitions.setFacts(f, in: &state, content: content)
+        newSentences = Set(phraseCard.sentences.filter { !before.contains($0.text) && $0.topic != .closing }.map(\.text))
+        // A rehearsal started under other facts may now claim something untrue: start it again.
+        rehearsal = RehearsalEngine.start(content.rehearsal)
+        persist()
+    }
+
+    // MARK: Rehearse
+
+    var honestChoices: [RehearsalChoice] {
+        content.rehearsal.node(rehearsal.nodeID).map { RehearsalEngine.honestChoices($0, facts: state.facts) } ?? []
+    }
+
+    func choose(_ choiceID: String) {
+        // Only honest choices are offered; refuse anything else.
+        guard honestChoices.contains(where: { $0.id == choiceID }),
+              let next = RehearsalEngine.choose(choiceID, state: rehearsal, scene: content.rehearsal) else { return }
+        rehearsal = next
+    }
+
+    func rehearsalBack() { rehearsal = RehearsalEngine.back(rehearsal) }
+    func restartRehearsal() { rehearsal = RehearsalEngine.start(content.rehearsal) }
+
+    // MARK: Next move
+
+    var branch: DemoBranch { DemoBranch.from(state.facts) }
+    var move: DemoMove? { content.story.nextMoves[branch.rawValue] }
+
+    /// The card sentences that answer "Permesso di soggiorno?", chosen by meaning.
+    /// With nothing confirmed about the permit, the honest answer is a question.
+    var permitAnswerSentences: [CardSentence] {
+        let card = phraseCard
+        let permit = card.sentences(about: [.permit])
+        guard !permit.isEmpty else { return [] }
+        let receipt = state.facts.documents["permit-receipt"] == true ? card.sentences(about: [.documents]) : []
+        return permit + receipt
+    }
+
+    var permitAnswerText: String {
+        let s = permitAnswerSentences
+        return s.isEmpty ? content.story.unsureAnswer : s.map(\.text).joined(separator: " ")
+    }
+
+    var savedQuestions: [SavedQuestion] { state.savedQuestions }
+    var supportQuestionSaved: Bool { move.map { m in state.savedQuestions.contains { $0.text == m.supportQuestion } } ?? false }
+
+    func saveSupportQuestion() {
+        guard let q = move?.supportQuestion, !supportQuestionSaved else { return }
+        state.savedQuestions.append(SavedQuestion(id: UUID(), resourceID: SavedQuestion.ownQuestion, text: q))
+        persist()
+    }
+
+    // MARK: Navigation
 
     func go(to c: Chapter) { chapter = c }
     func advance() { if let n = Chapter(rawValue: chapter.rawValue + 1) { go(to: n) } }
     func back() { if let p = Chapter(rawValue: chapter.rawValue - 1) { go(to: p) } }
 
-    func setHas(_ have: Bool?, item: ChecklistItem) {
-        guard let t = checklistTask else { return }
-        StateTransitions.setHas(have, item: item, taskID: t.id, in: &state)
-        persist()
-    }
-
-    // MARK: Rehearsal
-
-    func choose(_ choiceID: String) {
-        if let next = RehearsalEngine.choose(choiceID, state: rehearsal, scene: content.rehearsal) {
-            rehearsal = next
-            rehearsalFactsApplied = false
-        }
-    }
-
-    func rehearsalBack() { rehearsal = RehearsalEngine.back(rehearsal); rehearsalFactsApplied = false }
-
-    func restartRehearsal() { rehearsal = RehearsalEngine.start(content.rehearsal); rehearsalFactsApplied = false }
-
-    /// The student explicitly confirms the facts their rehearsal answers proposed.
-    func applyRehearsalFacts() {
-        state.facts.apply(rehearsal.proposed)
-        rehearsalFactsApplied = true
-        persist()
-    }
-
-    // MARK: Support
-
-    /// Fictional appointment three days from now at 10:30 Italy time. Never a real booking,
-    /// never a system notification.
-    func saveSampleAppointment() {
-        let day = RomeTime.calendarDay(for: clock.now).adding(days: 3)
-        state.appointments = [Appointment(id: UUID(), title: content.story.demoAppointmentTitle,
-                                          place: content.story.demoAppointmentPlace, taskID: "tax-code",
-                                          day: day, hour: 10, minute: 30, isSample: true,
-                                          reminders: [.dayBeforeEvening, .morningOf])]
-        persist()
-    }
-
-    var savedQuestions: [SavedQuestion] { state.savedQuestions }
-
-    func saveQuestion(_ text: String, resourceID: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !state.savedQuestions.contains(where: { $0.text == trimmed }) else { return }
-        state.savedQuestions.append(SavedQuestion(id: UUID(), resourceID: resourceID, text: trimmed))
-        persist()
-    }
-
     func reset() {
-        chapter = .moment
+        chapter = .encounter
         state = DemoSession.initialState(clock: clock)
         rehearsal = RehearsalEngine.start(content.rehearsal)
-        rehearsalFactsApplied = false
-        permitPreparationRevealed = false
-        decodedTerms = []
+        answeredTaxCode = false
+        answeredPermit = false
+        newSentences = []
         try? store.deleteAll()
     }
 
     private func persist() { try? store.save(state) }
 
     #if DEBUG
+    /// Screenshot helper. `-demoBranch notApplied|appliedWithReceipt|hasPermit|notSure` picks the permit answer.
     func prefillForScreenshots(upTo chapter: Chapter) {
-        if ProcessInfo.processInfo.arguments.contains("-decodeOne") { decodedTerms = [content.story.momentTermIDs[0]] }
-        state.facts = SituationFacts(newlyArrived: true, firstTaxCodeRequest: true, permitIssued: false,
-                                     documents: ["passport": true, "visa": true])
-        if chapter.rawValue >= Chapter.rehearse.rawValue {
-            choose("unsure")
+        let args = ProcessInfo.processInfo.arguments
+        let permit: PermitAnswer = args.firstIndex(of: "-demoBranch").flatMap { i in
+            i + 1 < args.count ? PermitAnswer.allCases.first { "\($0)" == args[i + 1] } : nil
+        } ?? .appliedWithReceipt
+        if chapter.rawValue >= Chapter.explain.rawValue {
+            answerTaxCode(.firstRequest)
+            answerPermit(permit)
         }
-        if chapter.rawValue >= Chapter.prepare.rawValue {
-            if let form = checklistTask?.whatToBring.first(where: { $0.id == "tc-form" }) { setHas(false, item: form) }
-            permitPreparationRevealed = true
+        if chapter.rawValue >= Chapter.rehearse.rawValue, let first = honestChoices.first {
+            choose(first.id)
         }
-        if chapter.rawValue >= Chapter.support.rawValue {
-            saveSampleAppointment()
-            saveQuestion("How did you request your first tax code?", resourceID: "pisa")
-        }
+        if chapter.rawValue >= Chapter.nextMove.rawValue { saveSupportQuestion() }
         go(to: chapter)
     }
     #endif

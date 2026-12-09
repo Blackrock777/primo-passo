@@ -93,3 +93,55 @@ Review of the glass restyle found it correct but under-verified and half-finishe
 - Sheets (profile, appointment editor, after-visit) and the iPad layout.
 - Any real-device check.
 - Dark-mode Continue colour: it inverts to a light pill. That is a design decision left to the student.
+
+## Stage 5b (2026-12-09): one counter encounter, plus trust fixes
+Built from the Codex brief "Make the first three minutes one coherent counter encounter."
+
+### Bugs (each reproduced with a focused regression test, then fixed)
+| # | Defect | Fix | Test |
+|---|---|---|---|
+| 1 | WorryRouter stayed `.working` after `CancellationError` | Returns to `.idle` if still the current question | `cancellationNeverLeavesTheScreenWorking` |
+| 2 | Editing the text kept the old question's result | `question` is stored; `textChanged` resets on any real edit | `editingTheQuestionClearsTheOldAnswer`, `aLateAnswerForAnEditedQuestionIsDropped` |
+| 3 | Task-group timeout waited for a classifier that ignored cancellation | Unstructured work task + timer + resume-once continuation: a hard UI deadline | `timeoutHoldsEvenWhenTheModelIgnoresCancellation` |
+| 4 | Old speech cancellation could switch off new playback | `SpeechBatch` tracks the current utterances; late callbacks from older batches are ignored. Audio session `.playback/.spokenAudio` so it works with the silent switch on | `aLateCancellationFromOldPlaybackIsIgnored` |
+| 5 | Older reminder sync could schedule after an edit or delete | Per-appointment operation counter; superseded syncs schedule nothing and undo their part (`.superseded`) | `deleteDuringPermissionCheckSchedulesNothing`, `olderEditCannotOverwriteNewerReminders` |
+| 6 | Delete suspended before clearing memory | Memory is cleared before the first `await` | `saveDuringDeleteCannotRestoreDeletedData` |
+| 7 | Card facts, progress and v1 data could disagree | `StateTransitions.setFacts` (card → My Journey on the supported route), `permit-submit` preparing/not started → "not submitted", undoing tax-code "Done" clears the derived fact, `alignFactsWithProgress` after v1 migration | suite `FactsAndProgressAgree` |
+| 8 | "All original documents" shared the passport fact | `documentID` removed | `broadChecklistItemsNeverConfirmAPassport` |
+| 9 | "Passport or national ID" confirmed a passport | `documentID` removed (now a task-local checklist item) | same |
+| 10 | "I have none of these" claimed no application | Now "I have none of these with me." → asks for the document name; no fact proposed. "I have not applied yet" is a separate choice | `noneOfTheseDoesNotClaimNoApplication` |
+| 11 | "Here it is" without confirmed possession | Removed from the permit line; the receipt answer is "Yes, I have it with me." and records possession | `nothingIsHandedOverUnlessPossessionIsConfirmed` |
+| 12 | Demo always concluded "start the permit kit" | `DemoBranch` from confirmed facts: has tax code / issued / submitted / not applied / unsure, each with its own authored, sourced next move | `everyAnswerLeadsToItsOwnNextMove` |
+
+### The new default story (5 steps, target 150 s)
+1. **At the counter** (20 s): the reconstruction label comes first, then Kapil's two sentences, the counter, "Permesso di soggiorno?" with "In English: Your residence permit?", and the vocabulary list (tap for meaning).
+2. **Find Sam's explanation** (35 s): two questions, one at a time, as stacked choices. "Not sure" is always there. The situation card updates below the questions and marks the new sentences "Just added". The full facts and documents form is behind "More details".
+3. **Rehearse the answer** (45 s): the same staff question. **Only answers that match the card are offered**, plus the uncertainty path. No score, no "apply facts" step. "Back one line" and "Try again".
+4. **Leave with the next move** (35 s): the answer to "Permesso di soggiorno?" (card sentences chosen **by meaning**, not `prefix(2)`), or a question if nothing is confirmed. Also one sourced next move and one question for a real person, which can be saved.
+5. **Back at the counter** (15 s): the same illustration and the same answer. Staff "Let me check which procedure applies to you." Nothing submitted, approved or booked. Kapil's community/PISA paragraphs. "Start my journey" and "Replay the story".
+
+Removed from the demo (still in the personal journey): the checklist tour, the support cards, the sample appointment and reminder preview, and the decode-to-continue chips. AI routing was never in the demo.
+
+### UI and accessibility
+- Every forward button says what happens next ("Help Sam answer", "Rehearse with this card", "See Sam's next move", "Back to the counter", "Start my journey"). In-rehearsal "Continue" became "Next line".
+- AX1 caps removed from the story footer, launch actions and demo label. At accessibility sizes the controls end the page instead of floating over it.
+- Segmented tri-state pickers become stacked choices at accessibility sizes.
+- 44 pt targets: "Why this sentence?", glossary links, rehearsal controls, "Change", vocabulary rows.
+- VoiceOver focus moves to each new rehearsal line.
+- The custom button press animation and "Why this sentence?" respect Reduce Motion.
+- The light primary button stays in dark mode; the icon is unchanged.
+
+### Validation actually performed
+- `xcodebuild test`: **95 tests in 14 suites pass** (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero compiler warnings. Liquid-glass linter: 0/0/0.
+- Simulator screenshots checked by eye (`docs/screenshots/stage5b/`):
+  - all 5 steps in light mode, steps 1, 2 and 4 in dark mode;
+  - AX5 (step 2, step 3, launch) and Increase Contrast (step 2);
+  - the unsure branch (steps 3 and 4);
+  - iPhone 17e, and iPad Pro 13" steps 2 and 4.
+- These are first-screen captures only; content below the fold was not seen in screenshots.
+- Icon rendered at 60 pt and 29 pt: readable at 60 pt; at 29 pt the steps merge into one shape.
+
+### Not performed
+- **Usability test with people**: plan in `docs/USABILITY-TEST.md`, not yet run.
+- **Device and accessibility checks**: VoiceOver, Reduce Motion, Reduce Transparency, landscape, narrow iPad windows, sheets with the keyboard visible, read-aloud with the silent switch, any real device.
+- **Apple's 2027 rules**: the final check of the published rules (App Playground vs Xcode project) is still open.

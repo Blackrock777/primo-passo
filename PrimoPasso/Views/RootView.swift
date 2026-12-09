@@ -32,6 +32,7 @@ struct RootView: View {
 
 struct LaunchView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -54,13 +55,24 @@ struct LaunchView: View {
                     .font(.title3).bold()
                 Text("Explain your situation, prepare for an office visit, and find people who can help. Works offline.")
                     .font(.body)
+                if typeSize.isAccessibilitySize {
+                    // At the largest sizes the entry points end the page instead of covering it.
+                    VStack(spacing: Theme.Spacing.medium) {
+                        Button { model.startStory() } label: {
+                            Text("Explore the story — about 3 minutes").multilineTextAlignment(.center)
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        Button { model.startJourney() } label: { Text("Start my journey").multilineTextAlignment(.center) }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
+                }
             }
             .foregroundStyle(Color.ink)
             .padding(Theme.Spacing.large)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaBar(edge: .bottom) { actions }
+        .safeAreaBar(edge: .bottom) { if !typeSize.isAccessibilitySize { actions } }
         .scrollEdgeEffectStyle(.hard, for: .bottom)
     }
 
@@ -85,7 +97,6 @@ struct LaunchView: View {
         }
         .font(.headline)
         .controlSize(.large)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(maxWidth: 640)
         .padding(.horizontal, Theme.Spacing.large)
         .padding(.bottom, Theme.Spacing.small)

@@ -18,14 +18,17 @@ enum StateTransitions {
         if let status, !TaskStatus.allowed(for: task.kind).contains(status) {
             throw TransitionError.notAllowed(status, task.kind)
         }
+        let previous = state.status(of: taskID)
         state.progress[taskID, default: TaskProgress()].status = status
 
         switch (taskID, status) {
         case ("permit-submit", .submitted?), ("permit-submit", .waiting?), ("permit-submit", .completed?):
             markPrepared(&state)
             state.facts.permitApplicationSubmitted = true
-        case ("permit-submit", .notStarted?):
+        case ("permit-submit", .notStarted?), ("permit-submit", .preparing?):
+            // An explicit "not handed in yet" answer: the card must not say "submitted" or "I have a permit".
             state.facts.permitApplicationSubmitted = false
+            if state.facts.permitIssued == true { state.facts.permitIssued = nil }
             state.progress["questura-fingerprinting", default: TaskProgress()].status = nil
         case ("questura-fingerprinting", .waiting?), ("questura-fingerprinting", .completed?),
              ("questura-fingerprinting", .submitted?):
@@ -36,9 +39,60 @@ enum StateTransitions {
             state.facts.permitApplicationSubmitted = true
         case ("tax-code", .completed?):
             state.facts.firstTaxCodeRequest = false
+        case ("tax-code", _) where previous == .completed && state.facts.firstTaxCodeRequest == false:
+            // "No longer requesting a first code" came only from "done"; undoing "done" makes it unknown again.
+            state.facts.firstTaxCodeRequest = nil
         default:
             break
         }
+    }
+
+    /// Writes the student's card facts and keeps My Journey in step with them.
+    /// Progress is written only on the supported route, where those tasks are the student's own.
+    /// When two facts contradict, the one the student just changed wins and the other becomes unknown.
+    static func setFacts(_ new: SituationFacts, in state: inout JourneyState, content: ContentPack) throws {
+        let old = state.facts
+        var facts = new
+        if facts.permitIssued == true && facts.permitApplicationSubmitted == false {
+            if old.permitIssued != true { facts.permitApplicationSubmitted = nil } else { facts.permitIssued = nil }
+        }
+        state.facts = facts
+        guard JourneyEngine.route(for: state.profile) == .supportedPilot else { return }
+
+        if facts.permitApplicationSubmitted != old.permitApplicationSubmitted {
+            let submittedInProgress = gating("permit-submit", state).unblocksDependents
+                || [.submitted, .waiting, .completed].contains(gating("questura-fingerprinting", state))
+            if facts.permitApplicationSubmitted == true && !submittedInProgress {
+                try setStatus(.submitted, for: "permit-submit", in: &state, content: content)
+            } else if facts.permitApplicationSubmitted == false && submittedInProgress {
+                try setStatus(.notStarted, for: "permit-submit", in: &state, content: content)
+            }
+        }
+        if facts.firstTaxCodeRequest == true && old.firstTaxCodeRequest != true && state.status(of: "tax-code") == .completed {
+            // "I would like to request my first tax code" contradicts "Done": the status is unknown again.
+            state.progress["tax-code", default: TaskProgress()].status = nil
+        }
+    }
+
+    /// Repairs facts that disagree with recorded progress. Used after migrating old files,
+    /// where v1 kept the two separately and explicit statuses were applied after the summary answers.
+    static func alignFactsWithProgress(_ state: inout JourneyState) {
+        let submit = state.status(of: "permit-submit"), questura = state.status(of: "questura-fingerprinting")
+        let attended: Set<TaskStatus> = [.submitted, .waiting, .completed]
+        if let questura, attended.contains(questura) {
+            markPrepared(&state)
+            if !gating("permit-submit", state).unblocksDependents {
+                state.progress["permit-submit", default: TaskProgress()].status = .completed
+            }
+            state.facts.permitApplicationSubmitted = true
+        } else if let submit, attended.contains(submit) {
+            markPrepared(&state)
+            state.facts.permitApplicationSubmitted = true
+        } else if submit == .notStarted || submit == .preparing {
+            state.facts.permitApplicationSubmitted = false
+            if state.facts.permitIssued == true { state.facts.permitIssued = nil }
+        }
+        if state.status(of: "tax-code") == .completed { state.facts.firstTaxCodeRequest = false }
     }
 
     private static func gating(_ id: String, _ s: JourneyState) -> TaskStatus { s.status(of: id) ?? .notStarted }

@@ -67,12 +67,17 @@ struct CounterScene: View {
 struct SpeechBubble: View {
     let speaker: String
     let text: String
+    /// Plain-English meaning, shown immediately under a line in Italian.
+    var translation: String? = nil
     var tint: Color = .ink
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
             Text(speaker).font(.caption).bold().foregroundStyle(Color.inkSecondary)
             Text(text).font(.title3).bold().foregroundStyle(tint)
+            if let translation {
+                Text("In English: \(translation)").font(.body).foregroundStyle(Color.ink)
+            }
         }
         .padding(Theme.Spacing.regular)
         .frame(maxWidth: .infinity, alignment: .leading)

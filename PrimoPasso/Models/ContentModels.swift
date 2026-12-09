@@ -215,26 +215,43 @@ struct RehearsalScene: Codable, Hashable, Sendable {
     func node(_ id: String) -> RehearsalNode? { nodes.first { $0.id == id } }
 }
 
+/// One authored "next move" for a branch of the demo. Chosen by confirmed facts, never generated.
+struct DemoMove: Codable, Hashable, Sendable {
+    let action: String
+    let reason: String
+    let taskID: String?
+    let sourceIDs: [String]
+    /// A question the student can save for a real support person.
+    let supportQuestion: String
+}
+
 struct StoryContent: Codable, Hashable, Sendable {
+    /// The creator's own account. Shown as written; never paraphrased by the app.
     let momentParagraphs: [String]
     let demoStudentName: String
     let demoStudentDescription: String
-    let demoChecklistTaskID: String
-    let demoAppointmentTitle: String
-    let demoAppointmentPlace: String
-    let reflectionTitle: String
-    let reflectionBody: String
-    /// The opening scene: the judge stands at the counter and decodes unfamiliar words.
-    let momentIntro: String
-    let momentStaffLine: String
-    let momentTermIDs: [String]
-    let momentPrompt: String
-    let momentDecoded: String
+    /// Shown before the encounter begins.
     let momentReconstructionNote: String
+    let momentStaffLine: String
+    let momentStaffLineEnglish: String
+    let momentTermIDs: [String]
+    let explainIntro: String
+    /// What the student can honestly say when the permit question is unanswered.
+    let unsureAnswer: String
+    /// Keyed by `DemoBranch.rawValue`.
+    let nextMoves: [String: DemoMove]
+    let supportPeopleNote: String
     /// The closing bookend: the same counter, now prepared.
     let bookendTitle: String
     let bookendStaffLine: String
     let bookendNote: String
+}
+
+extension StoryContent {
+    /// The creator's first two sentences open the encounter: the tax code and the permit question.
+    var encounterParagraphs: [String] { Array(momentParagraphs.prefix(2)) }
+    /// The rest (community, PISA, why the app exists) closes the story.
+    var closingParagraphs: [String] { Array(momentParagraphs.dropFirst(2)) }
 }
 
 struct ContentPack: Codable, Sendable {

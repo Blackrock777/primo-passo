@@ -45,6 +45,7 @@ struct NotebookCard<Content: View>: View {
 /// `.glass` / `.glassProminent` styles instead.
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = .ink
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -52,12 +53,13 @@ struct PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.paper)
             .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -66,8 +68,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Color.ink)
             .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
             .overlay { Capsule().strokeBorder(Color.ink.opacity(0.25)) }
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -89,8 +91,8 @@ struct DemoLabel: View {
             .font(.caption).bold()
             .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)
-            .background(Color.terracotta.opacity(0.12), in: .capsule)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            // A rounded rectangle, not a capsule: at the largest text sizes the label wraps.
+            .background(Color.terracotta.opacity(0.12), in: .rect(cornerRadius: Theme.Radius.chip))
             .accessibilityLabel("Demo mode with a fictional sample student. Nothing here changes your own journey.")
     }
 }

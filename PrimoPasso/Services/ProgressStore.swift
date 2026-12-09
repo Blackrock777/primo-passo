@@ -188,6 +188,7 @@ enum StateMigrator {
         }
         s.appointments = old.appointments ?? []
         s.savedQuestions = old.savedQuestions ?? []
+        StateTransitions.alignFactsWithProgress(&s)
         return s
     }
 }

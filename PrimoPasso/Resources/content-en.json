@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "contentVersion": "2026.12.08-stage3",
+  "contentVersion": "2026.12.09-stage5b",
   "locale": "en",
   "researchDate": "2026-12-08",
   "sources": [
@@ -198,7 +198,7 @@
           "detail": "The original document.",
           "ifMissing": "You cannot replace this yourself. Ask the university desk or your consulate what to do.",
           "optional": null,
-          "documentID": "passport",
+          "documentID": null,
           "poliToNote": null
         },
         {
@@ -492,7 +492,7 @@
           "detail": "Passport and any originals named in your appointment information.",
           "ifMissing": "Check your appointment information or ask the desk.",
           "optional": null,
-          "documentID": "passport",
+          "documentID": null,
           "poliToNote": null
         },
         {
@@ -1146,12 +1146,18 @@
             }
           },
           {
-            "id": "unsure-none",
-            "label": "I have none of these yet.",
+            "id": "unsure-not-applied",
+            "label": "I have not applied for a permit yet.",
             "next": "not-applied",
             "patch": {
               "permitApplicationSubmitted": false
             }
+          },
+          {
+            "id": "unsure-none",
+            "label": "I have none of these with me.",
+            "next": "none-with-me",
+            "patch": null
           },
           {
             "id": "unsure-still",
@@ -1171,7 +1177,7 @@
         "choices": [
           {
             "id": "still-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "next-step",
             "patch": null
           }
@@ -1190,7 +1196,7 @@
         "choices": [
           {
             "id": "submitted-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "receipt-ask",
             "patch": null
           }
@@ -1208,7 +1214,7 @@
         "choices": [
           {
             "id": "receipt-yes",
-            "label": "Yes, here it is.",
+            "label": "Yes, I have it with me.",
             "next": "next-step",
             "patch": {
               "documentID": "permit-receipt",
@@ -1223,6 +1229,12 @@
               "documentID": "permit-receipt",
               "documentHave": false
             }
+          },
+          {
+            "id": "receipt-unsure",
+            "label": "I am not sure I have it with me.",
+            "next": "receipt-unsure",
+            "patch": null
           }
         ]
       },
@@ -1236,8 +1248,42 @@
         "choices": [
           {
             "id": "missing-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "end",
+            "patch": null
+          }
+        ]
+      },
+      {
+        "id": "receipt-unsure",
+        "speaker": "student",
+        "text": "I may not have the receipt with me today. Could you write down exactly which receipt you need, so I can bring it?",
+        "note": "Saying you are not sure is better than guessing. A written name helps you bring the right paper.",
+        "glossaryIDs": [
+          "ricevuta"
+        ],
+        "isEnd": null,
+        "choices": [
+          {
+            "id": "receipt-unsure-continue",
+            "label": "Next line",
+            "next": "end",
+            "patch": null
+          }
+        ]
+      },
+      {
+        "id": "none-with-me",
+        "speaker": "student",
+        "text": "I do not have any of these papers with me. Could you write down which document you need for my tax-code request?",
+        "note": "Not having a paper with you does not say whether you applied. Check your papers at home, or ask your university desk.",
+        "glossaryIDs": [],
+        "isEnd": null,
+        "choices": [
+          {
+            "id": "none-continue",
+            "label": "Next line",
+            "next": "next-step",
             "patch": null
           }
         ]
@@ -1254,7 +1300,7 @@
         "choices": [
           {
             "id": "not-applied-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "next-step",
             "patch": null
           }
@@ -1263,7 +1309,7 @@
       {
         "id": "have-permit",
         "speaker": "student",
-        "text": "I have a residence permit. Here it is.",
+        "text": "I have a residence permit.",
         "note": "This guide is written for a first permit application. If you already hold a permit, its first-application checklist does not apply to you.",
         "glossaryIDs": [
           "permesso"
@@ -1272,7 +1318,7 @@
         "choices": [
           {
             "id": "have-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "next-step",
             "patch": null
           }
@@ -1288,7 +1334,7 @@
         "choices": [
           {
             "id": "next-continue",
-            "label": "Continue",
+            "label": "Next line",
             "next": "end",
             "patch": null
           }
@@ -1313,24 +1359,68 @@
       "I built Primo Passo so the next student can rehearse that moment and leave with their next move."
     ],
     "demoStudentName": "Sam",
-    "demoStudentDescription": "Sam is a fictional sample student who has just arrived in Turin to study at PoliTO. Sam needs a first tax code and does not have a residence permit yet.",
-    "demoChecklistTaskID": "tax-code",
-    "demoAppointmentTitle": "Tax-code appointment (sample)",
-    "demoAppointmentPlace": "PoliTO Immigration Desk — sample only",
-    "reflectionTitle": "Your next step is clearer.",
-    "reflectionBody": "You do not have to work it out alone.",
-    "momentIntro": "Imagine you have just arrived. You are at an office counter, asking for your first tax code. The person behind the glass asks:",
+    "demoStudentDescription": "Sam is a fictional sample student who has just arrived in Turin and wants a first tax code. You decide what is true for Sam.",
+    "momentReconstructionNote": "What follows is an authored reconstruction of the kind of moment I experienced, not a transcript. The office, the words and Sam are illustrative.",
     "momentStaffLine": "Permesso di soggiorno?",
+    "momentStaffLineEnglish": "“Your residence permit?”",
     "momentTermIDs": [
       "permesso",
       "codice-fiscale",
       "ricevuta"
     ],
-    "momentPrompt": "Words like these arrive fast, in a language you are still learning. Tap each one to understand it.",
-    "momentDecoded": "Now you know the words. The hard part is saying what is true for you — that is what this app helps with.",
-    "momentReconstructionNote": "An authored reconstruction of the kind of moment I experienced, not a transcript.",
-    "bookendTitle": "Same counter. This time, you can explain.",
+    "explainIntro": "What Sam can honestly say depends on what is true. “Not sure” is a valid answer.",
+    "unsureAnswer": "I am not sure which document you mean. Could you write down its name?",
+    "nextMoves": {
+      "not-applied": {
+        "action": "Start the permit kit alongside the tax-code request",
+        "reason": "Permit preparation does not wait for the tax code. PoliTO lists a tax-code copy only “if available” for a first permit application.",
+        "taskID": "permit-prepare",
+        "sourceIDs": [
+          "polito-permits"
+        ],
+        "supportQuestion": "Can I request my first tax code before I apply for my residence permit, and which office should I use?"
+      },
+      "submitted": {
+        "action": "Keep the post-office receipt with the passport",
+        "reason": "The receipt shows that Sam applied; it is not the permit itself. Staff decide which documents they need for the tax code, so bring both and ask which procedure applies.",
+        "taskID": "tax-code",
+        "sourceIDs": [
+          "ade-tin-foreign",
+          "polito-permits"
+        ],
+        "supportQuestion": "Is my post-office receipt enough for my first tax-code request, or do I need something else?"
+      },
+      "issued": {
+        "action": "Ask which tax-code route applies with a permit",
+        "reason": "This guide is written for a first permit application, so its permit checklist does not apply to Sam. The Revenue Agency lists several tax-code routes; staff can say which one fits.",
+        "taskID": "tax-code",
+        "sourceIDs": [
+          "ade-tin-foreign"
+        ],
+        "supportQuestion": "I already have a residence permit. Which office should I use for my first tax code?"
+      },
+      "unsure": {
+        "action": "Find out which paper Sam has",
+        "reason": "Compare Sam's papers with three things: the permit card, the application kit and the post-office receipt. If none matches, ask staff to write down the document's name.",
+        "taskID": null,
+        "sourceIDs": [
+          "polito-permits"
+        ],
+        "supportQuestion": "Which document were they asking for, and how do I get it?"
+      },
+      "has-tax-code": {
+        "action": "Use the tax code Sam already has",
+        "reason": "If you already have an officially assigned tax code, use it rather than applying for a new one. If it was lost or stolen, the Revenue Agency describes how to request a duplicate.",
+        "taskID": "tax-code",
+        "sourceIDs": [
+          "ade-tin-foreign"
+        ],
+        "supportQuestion": "I already have a tax code. Which permit steps do I still need?"
+      }
+    },
+    "supportPeopleNote": "Ask someone who has done this before — a university desk, or a student association such as PISA.",
+    "bookendTitle": "Same counter. This time, Sam can explain.",
     "bookendStaffLine": "Let me check which procedure applies to you.",
-    "bookendNote": "Staff still decide what happens next. Being prepared means you can explain clearly and leave with the next step in writing."
+    "bookendNote": "Staff still decide what happens next. Nothing here was submitted, approved or booked — this was preparation."
   }
 }

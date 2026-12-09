@@ -180,6 +180,6 @@ struct WorrySection: View {
             }
         }
         .task { await router.refreshAvailability() }
-        .onChange(of: worry) { _, new in if new.isEmpty { router.reset() } }
+        .onChange(of: worry) { _, new in router.textChanged(new) }
     }
 }

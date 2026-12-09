@@ -1,9 +1,12 @@
 import Foundation
 
 struct CardSentence: Equatable, Sendable, Identifiable {
+    /// What a sentence is about, so screens can choose sentences by meaning rather than position.
+    enum Topic: Equatable, Sendable { case arrival, taxCode, permit, documents, closing }
     let text: String
     /// Which confirmed fact produced this sentence ("Why this sentence?").
     let because: String
+    let topic: Topic
     var id: String { text }
 }
 
@@ -13,6 +16,8 @@ struct PhraseCard: Equatable, Sendable {
     var text: String { sentences.map(\.text).joined(separator: " ") }
     /// Sentences built from the student's facts (excludes the always-present closing question).
     var assertionCount: Int { max(0, sentences.count - 1) }
+
+    func sentences(about topics: Set<CardSentence.Topic>) -> [CardSentence] { sentences.filter { topics.contains($0.topic) } }
 }
 
 /// Deterministic, authored-only card builder used by both the demo and personal mode.
@@ -21,31 +26,31 @@ enum PhraseCardBuilder {
     static func build(facts: SituationFacts, library: PhraseLibrary) -> PhraseCard {
         var s: [CardSentence] = []
         if facts.newlyArrived == true {
-            s.append(.init(text: library.newlyArrived, because: "You confirmed you are a newly arrived international student."))
+            s.append(.init(text: library.newlyArrived, because: "You confirmed you are a newly arrived international student.", topic: .arrival))
         }
         if facts.firstTaxCodeRequest == true {
-            s.append(.init(text: library.firstTaxCode, because: "You confirmed you want to request your first Italian tax code."))
+            s.append(.init(text: library.firstTaxCode, because: "You confirmed you want to request your first Italian tax code.", topic: .taxCode))
         }
         if facts.permitIssued == true {
-            s.append(.init(text: library.permitIssued, because: "You confirmed you have a residence permit."))
+            s.append(.init(text: library.permitIssued, because: "You confirmed you have a residence permit.", topic: .permit))
         } else {
             if facts.permitApplicationSubmitted == true {
-                s.append(.init(text: library.permitSubmitted, because: "You confirmed you have submitted your permit application."))
+                s.append(.init(text: library.permitSubmitted, because: "You confirmed you have submitted your permit application.", topic: .permit))
             } else if facts.permitApplicationSubmitted == false {
-                s.append(.init(text: library.permitNotApplied, because: "You confirmed you have not applied for a permit yet."))
+                s.append(.init(text: library.permitNotApplied, because: "You confirmed you have not applied for a permit yet.", topic: .permit))
             }
             // "Not issued" needs its own confirmation, and is redundant once "not applied" is said.
             if facts.permitIssued == false && facts.permitApplicationSubmitted != false {
-                s.append(.init(text: library.permitNotIssued, because: "You confirmed your permit has not been issued."))
+                s.append(.init(text: library.permitNotIssued, because: "You confirmed your permit has not been issued.", topic: .permit))
             }
         }
         let have = library.documents.filter { facts.documents[$0.id] == true }
         if !have.isEmpty {
             s.append(.init(text: library.documentsIntro + " " + listSentence(have.map(\.label)) + ".",
-                           because: "You marked these documents as \"Have it\": \(have.map(\.title).joined(separator: ", ")). Documents marked missing or not answered are left out."))
+                           because: "You marked these documents as \"Have it\": \(have.map(\.title).joined(separator: ", ")). Documents marked missing or not answered are left out.", topic: .documents))
         }
         s.append(.init(text: library.closingQuestion,
-                       because: "Always included. It asks staff which procedure applies instead of assuming the answer."))
+                       because: "Always included. It asks staff which procedure applies instead of assuming the answer.", topic: .closing))
         return PhraseCard(sentences: s, followUp: library.writeDownRequest)
     }
 
@@ -93,6 +98,22 @@ enum RehearsalEngine {
         s.history.removeLast()
         s.proposedHistory.removeLast()
         return s
+    }
+
+    /// The choices a student can make without claiming anything they have not confirmed.
+    /// A choice with no facts attached (a question, "not sure", "continue") is always honest.
+    static func honestChoices(_ node: RehearsalNode, facts: SituationFacts) -> [RehearsalChoice] {
+        node.choices.filter { isHonest($0.patch, facts: facts) }
+    }
+
+    static func isHonest(_ patch: FactPatch?, facts: SituationFacts) -> Bool {
+        guard let p = patch else { return true }
+        if let v = p.permitIssued, facts.permitIssued != v { return false }
+        // Exact match only: a permit holder is not offered "I have submitted an application",
+        // which is true in a way but sends the conversation down the wrong path.
+        if let v = p.permitApplicationSubmitted, facts.permitApplicationSubmitted != v { return false }
+        if let d = p.documentID, let have = p.documentHave, facts.documents[d] != have { return false }
+        return true
     }
 
     /// Reachable node IDs and whether every path ends — used by content validation.

@@ -105,6 +105,7 @@ struct AppointmentEditor: View {
         case .nothingInFuture: "Saved. The reminder times have already passed, so none were scheduled."
         case .sampleNotScheduled: "Sample appointment — no reminders scheduled."
         case .failed(let why): "Saved, but reminders could not be scheduled (\(why)). They still show in the app."
+        case .superseded: "Saved. A newer change replaced these reminders."
         }
     }
 }

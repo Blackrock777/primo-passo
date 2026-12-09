@@ -4,7 +4,10 @@ import SwiftUI
 
 struct SituationCardView: View {
     let card: PhraseCard
+    /// The sentences the latest answer added, marked so the student sees what changed.
+    var newest: Set<String> = []
     @State private var showWhy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NotebookCard {
@@ -15,6 +18,10 @@ struct SituationCardView: View {
             }
             ForEach(card.sentences) { s in
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                    if newest.contains(s.text) {
+                        Label("Just added", systemImage: "plus.circle.fill")
+                            .font(.caption).bold().foregroundStyle(Color.sage)
+                    }
                     Text(s.text).font(.title3)
                     if showWhy {
                         Label(s.because, systemImage: "info.circle")
@@ -25,8 +32,11 @@ struct SituationCardView: View {
             }
             Divider()
             Text(card.followUp).font(.body).bold()
-            Button(showWhy ? "Hide why" : "Why this sentence?") { withAnimation { showWhy.toggle() } }
-                .font(.subheadline).bold()
+            Button(showWhy ? "Hide why" : "Why this sentence?") {
+                if reduceMotion { showWhy.toggle() } else { withAnimation { showWhy.toggle() } }
+            }
+            .font(.subheadline).bold()
+            .frame(minHeight: 44)
             Text("Written by the app's author, not generated. It explains your situation; it does not decide eligibility, and staff may still need an interpreter or other help.")
                 .font(.footnote).foregroundStyle(Color.inkSecondary)
         }
@@ -79,19 +89,66 @@ struct TriStateRow: View {
     let no: String
     @Binding var value: Bool?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
             Text(title).font(.body)
-            Picker(title, selection: $value) {
-                Text(yes).tag(Bool?.some(true))
-                Text(no).tag(Bool?.some(false))
-                Text("Not sure").tag(Bool?.none)
+            if typeSize.isAccessibilitySize {
+                // Segments truncate at large text sizes; stacked choices stay readable.
+                ChoiceList(options: [(Bool?.some(true), yes), (Bool?.some(false), no), (Bool?.none, "Not sure")],
+                           selection: value, label: title) { value = $0 }
+            } else {
+                Picker(title, selection: $value) {
+                    Text(yes).tag(Bool?.some(true))
+                    Text(no).tag(Bool?.some(false))
+                    Text("Not sure").tag(Bool?.none)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityLabel(title)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityLabel(title)
         }
         .padding(.vertical, Theme.Spacing.tight)
+    }
+}
+
+/// Readable, stacked single-choice buttons. Each is at least 44 pt tall and wraps at any text size.
+struct ChoiceList<Value: Hashable>: View {
+    let options: [(Value, String)]
+    let selection: Value?
+    var label: String = ""
+    let choose: (Value) -> Void
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.small) {
+            ForEach(options, id: \.0) { option in
+                let selected = selection == option.0
+                Button { choose(option.0) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.medium) {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(selected ? Color.sage : Color.inkSecondary)
+                            .accessibilityHidden(true)
+                        Text(option.1).font(.body).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.ink)
+                    .padding(.horizontal, Theme.Spacing.regular).padding(.vertical, Theme.Spacing.medium)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .background(selected ? Color.sage.opacity(0.12) : Color.card, in: .rect(cornerRadius: Theme.Radius.control))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.Radius.control)
+                            .strokeBorder(selected ? Color.sage : Color.ink.opacity(0.2), lineWidth: selected ? 2 : 1)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.1)
+                .accessibilityAddTraits(selected ? [.isSelected] : [])
+                .accessibilityHint(label)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -190,6 +247,8 @@ struct GlossaryChips: View {
                     Button { shown = t } label: {
                         Label("What is \"\(t.term)\"?", systemImage: "character.book.closed")
                             .font(.subheadline).multilineTextAlignment(.leading)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(.rect)
                     }
                 }
             }
@@ -235,44 +294,60 @@ struct RehearsalView: View {
     let pack: ContentPack
     let state: RehearsalState
     let factsApplied: Bool
+    /// When set (the demo), only choices that match these confirmed facts are offered, and nothing
+    /// needs applying afterwards. Personal mode leaves it nil and confirms proposed facts at the end.
+    var honestFacts: SituationFacts? = nil
     let choose: (String) -> Void
     let back: () -> Void
     let restart: () -> Void
     let applyFacts: () -> Void
+    @AccessibilityFocusState private var lineFocused: Bool
 
     private var scene: RehearsalScene { pack.rehearsal }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-            Label(scene.disclaimer, systemImage: "theatermasks")
-                .sensoryFeedback(.impact(weight: .light), trigger: state.nodeID)
-                .font(.footnote).foregroundStyle(Color.inkSecondary)
             if let node = scene.node(state.nodeID) {
                 bubble(node)
                     .id(node.id)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($lineFocused)
+                    .sensoryFeedback(.impact(weight: .light), trigger: state.nodeID)
                 GlossaryChips(ids: node.glossaryIDs, pack: pack)
                 if node.ends {
                     ending
                 } else {
+                    let choices = honestFacts.map { RehearsalEngine.honestChoices(node, facts: $0) } ?? node.choices
                     VStack(spacing: Theme.Spacing.medium) {
-                        ForEach(node.choices) { c in
+                        ForEach(choices) { c in
                             Button { choose(c.id) } label: { Text(c.label).multilineTextAlignment(.center) }
                                 .buttonStyle(SecondaryButtonStyle())
                         }
                     }
+                    if honestFacts != nil && choices.count < node.choices.count {
+                        Text("Only answers that match the card are offered. When something is unsure, the honest answer is a question.")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    }
                 }
-                HStack {
-                    if !state.history.isEmpty {
-                        Button("Previous exchange", systemImage: "arrow.uturn.backward", action: back)
-                    }
-                    Spacer()
-                    if node.ends || !state.history.isEmpty {
-                        Button("Start again", systemImage: "arrow.counterclockwise", action: restart)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    HStack { rehearsalControls(node) }
+                    VStack(alignment: .leading) { rehearsalControls(node) }
                 }
                 .font(.subheadline)
             }
+        }
+        .onChange(of: state.nodeID) { lineFocused = true }   // VoiceOver reads the new line, not the old buttons
+    }
+
+    @ViewBuilder private func rehearsalControls(_ node: RehearsalNode) -> some View {
+        if !state.history.isEmpty {
+            Button("Back one line", systemImage: "arrow.uturn.backward", action: back)
+                .frame(minHeight: 44)
+        }
+        Spacer(minLength: 0)
+        if node.ends || !state.history.isEmpty {
+            Button("Try again", systemImage: "arrow.counterclockwise", action: restart)
+                .frame(minHeight: 44)
         }
     }
 
@@ -299,6 +374,10 @@ struct RehearsalView: View {
             Text("What you explained").font(.headline)
             if lines.isEmpty {
                 Text("You asked staff to identify the document and write down the next step. Nothing new was added to your card.")
+            } else if honestFacts != nil {
+                ForEach(lines, id: \.self) { Label($0, systemImage: "checkmark") }
+                Text("Every answer matched the card, so nothing new needs confirming.")
+                    .font(.footnote).foregroundStyle(Color.inkSecondary)
             } else {
                 ForEach(lines, id: \.self) { Label($0, systemImage: "checkmark") }
                 if factsApplied {

@@ -199,7 +199,9 @@ struct MyCardView: View {
         .onChange(of: draft) { _, new in
             guard new != model.personal.facts else { return }   // appearing or reverting is not an edit
             // If the save fails, show the saved facts again so the screen never claims an unsaved answer.
-            if !model.updateFacts(new) { draft = model.personal.facts }
+            // Either way, show what was saved: a contradiction may have been resolved, or the save failed.
+            _ = model.updateFacts(new)
+            draft = model.personal.facts
         }
     }
 }
@@ -215,6 +217,8 @@ struct PersonalRehearsalView: View {
                 if let pack = model.content?.pack, let s = state {
                     Text(pack.rehearsal.setting + " Choose what is true for you. There is no score.")
                         .foregroundStyle(Color.inkSecondary)
+                    Label(pack.rehearsal.disclaimer, systemImage: "theatermasks")
+                        .font(.footnote).foregroundStyle(Color.inkSecondary)
                     RehearsalView(pack: pack, state: s, factsApplied: applied,
                                   choose: { id in
                                       if let n = RehearsalEngine.choose(id, state: s, scene: pack.rehearsal) { state = n; applied = false }

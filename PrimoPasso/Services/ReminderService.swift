@@ -21,6 +21,8 @@ enum ReminderOutcome: Equatable, Sendable {
     case nothingInFuture
     case sampleNotScheduled
     case failed(String)
+    /// A newer edit or a delete replaced this request before it finished. Nothing of it remains scheduled.
+    case superseded
 }
 
 /// Owns system notifications for recorded appointments.
@@ -34,6 +36,9 @@ final class ReminderService {
 
     let scheduler: NotificationScheduler
     let clock: AppClock
+    /// Bumped by every sync and cancel of an appointment. An operation that suspended and was
+    /// overtaken by a newer edit or a delete must not schedule anything afterwards.
+    private var operations: [UUID: Int] = [:]
 
     init(scheduler: NotificationScheduler, clock: AppClock) {
         self.scheduler = scheduler; self.clock = clock
@@ -52,6 +57,7 @@ final class ReminderService {
     /// Replaces any pending reminders for this appointment with the current choice.
     /// Permission is requested only here, i.e. only after the student chose a reminder.
     func sync(_ appt: Appointment) async -> ReminderOutcome {
+        let mine = begin(appt.id)
         scheduler.remove(ids: Self.identifiers(for: appt.id))
         if appt.isSample { return .sampleNotScheduled }
         if appt.reminders.isEmpty { return .noneRequested }
@@ -65,7 +71,13 @@ final class ReminderService {
         }
         do {
             for (offset, date) in planned {
+                guard isCurrent(mine, appt.id) else { return .superseded }
                 try await scheduler.add(id: Self.identifier(appt.id, offset), title: Self.title, body: Self.body, fireDate: date)
+            }
+            // A newer edit or a delete arrived while the last request was being added: undo our part.
+            guard isCurrent(mine, appt.id) else {
+                scheduler.remove(ids: planned.map { Self.identifier(appt.id, $0.0) })
+                return .superseded
             }
             return .scheduled(planned.count)
         } catch {
@@ -74,8 +86,17 @@ final class ReminderService {
     }
 
     func cancel(_ appointmentID: UUID) {
+        _ = begin(appointmentID)
         scheduler.remove(ids: Self.identifiers(for: appointmentID))
     }
+
+    private func begin(_ id: UUID) -> Int {
+        let n = (operations[id] ?? 0) + 1
+        operations[id] = n
+        return n
+    }
+
+    private func isCurrent(_ op: Int, _ id: UUID) -> Bool { operations[id] == op }
 
     /// On launch: remove pending reminders for appointments that no longer exist or no longer want them.
     func reconcile(_ appointments: [Appointment]) async {

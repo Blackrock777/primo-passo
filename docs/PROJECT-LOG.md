@@ -1,10 +1,10 @@
 # Primo Passo — Project Log
 
 **Your first steps in Italy.** Swift Student Challenge 2027 app.
-Last updated: 2026-12-08 (Stage 3)
+Last updated: 2026-12-09 (Stage 5b)
 
 - **Local project:** `~/primo-passo`
-- **GitHub (private):** https://github.com/Blackrock777/primo-passo
+- **GitHub (public):** https://github.com/Blackrock777/primo-passo
 - **Toolchain verified:** Xcode 27.2 (27B52), iOS 27.2 SDK, Swift 6.4.2, XcodeGen
 - **Deployment target:** iOS/iPadOS 26.0
 
@@ -27,10 +27,12 @@ The demo must take about 3 minutes and work in airplane mode, with no login, ana
 |---|---|---|
 | 1 | Check the repo and toolchain; create the project | ✅ Done |
 | 2 | Full 3-minute English demo story + deterministic next-action engine | ✅ Done, 28/28 tests pass |
-| 3 | Codex review fixes, plus the core experience: rehearsal, personal card, After the visit, appointments + reminders, contextual support | ✅ Done locally, 61/61 tests pass (**not pushed**; see section 8) |
+| 3 | Codex review fixes, plus the core experience: rehearsal, personal card, After the visit, appointments + reminders, contextual support | ✅ Done, 61/61 tests, pushed |
 | 4 | Opening counter scene + bookend, on-device AI topic picker, read-aloud, haptics, bug fixes | ✅ Done, 70/70 tests, pushed |
-| 5 | Device checks (VoiceOver, Reduce Motion, airplane mode, notifications, Apple Intelligence device), your own wording, human content review, app icon, packaging | ⏳ Next |
-| 5 | Packaging instructions, credits, AI-assistance log, content-review checklist | ⏳ (log + checklist already started in `docs/`) |
+| 5a | Design finish: Liquid Glass, spacing tokens, Today hero, app icon | ✅ Done, 70/70 tests, pushed |
+| 5b | Codex brief: 12 trust/reliability bugs fixed; demo rebuilt as one 5-step counter encounter; accessibility | ✅ Done, 95/95 tests, pushed (section 13) |
+| 5c | Usability test with 3–5 people, device + accessibility checks, your own wording, human source review | ⏳ Next |
+| 6 | Check Apple's 2027 rules, packaging, credits, final AI log | ⏳ |
 
 ## 3. What was built in Stage 1–2
 
@@ -191,3 +193,96 @@ Risks to keep in mind:
   - FoundationModels during judging; concurrency in WorryRouter and SpeechService;
   - accessibility, iPad and sheets; the fee mismatch; ideas and cuts.
 - Next: paste Codex's answer back to Claude, then plan Stage 5b (the .swiftpm migration plus fixes).
+
+## 12. Stage 5b (2026-12-09): one counter encounter
+Codex brief received and implemented. Full detail in `docs/STAGES.md` (Stage 5b).
+
+- **Bugs:** all 12 reported defects were still present. Each was reproduced with a regression test and fixed.
+- **The story is now five steps:**
+  1. At the counter
+  2. Find Sam's explanation
+  3. Rehearse the answer
+  4. Leave with the next move
+  5. Back at the counter
+
+  The core rule: a confirmed fact changes what Sam can say, and an uncertain fact produces a question.
+- **Personal facts:** only Kapil's existing sentences are used. Nothing new about Kapil was invented.
+- **Tests:** 95 tests pass; zero warnings.
+- **Not committed or pushed:** the brief asked for review first.
+- **Next:**
+  1. Kapil reviews the diff.
+  2. Run `docs/USABILITY-TEST.md` with 3–5 people.
+  3. Run the device and accessibility checks.
+  4. Check Apple's published 2027 rules.
+  5. Decide on the small-size icon.
+
+
+## 13. How Stage 5b was done, step by step (2026-12-09)
+
+**What the brief asked for:** fix trust bugs first, then make the first three minutes one coherent counter encounter. Use only Kapil's real facts. Don't add AI features, PDF export or more tabs.
+
+### Step 1: Read before touching anything
+- Read STAGES, PROJECT-LOG, the content checklist, the AI log and the Codex brief.
+- Read every file the brief touched:
+  - services: WorryRouter, SpeechService, ReminderService, StateTransitions, ProgressStore;
+  - app model and demo session: AppModel, DemoSession;
+  - views: StoryView, Shared;
+  - the content JSON and the tests.
+- Checked each of the 12 reported defects against the code. **All 12 were real.**
+
+### Step 2: Fix the bugs, one at a time, each with a test
+| Bug | Root cause | How it was fixed |
+|---|---|---|
+| Worry router stuck on "working" | The cancel branch just returned | Resets to idle if it is still the current question |
+| Old answer stays after editing | Reset only when the text was empty | The router remembers the question; any real edit clears the answer |
+| Timeout not guaranteed | A task group waits for its child even after cancelling it | The work runs in a separate task, a timer races it, and whichever finishes first answers once |
+| Read-aloud switched off by an old signal | Any "cancelled" signal set "not speaking" | Tracks which sentences belong to the current reading and ignores late signals from older ones |
+| Reminders after delete/edit | A save paused while asking permission, then scheduled anyway | Every save or delete gets a number; an older one that resumes schedules nothing |
+| Delete could restore data | Memory was cleared after a pause | Memory is cleared first, before any pause |
+| Card and My Journey disagree | Card edits did not touch task progress, and v1 import order differed | Card answers now go through the same transition rules; old v1 files are repaired on import |
+| Passport fact too broad | "Passport or national ID" and "All original documents" were linked to the passport | The link was removed |
+| "None of these" = not applied | The choice assumed no application | It now only says the papers are not with Sam, and asks for the document name |
+| "Here it is" | The rehearsal claimed a paper was handed over | It says so only when "I have it with me" was chosen |
+| Demo always said "start the permit kit" | One hard-coded ending | Five endings, chosen by Sam's confirmed answers |
+
+Each fix has a regression test, and 25 tests were added in total. Some tests use a "gate" that pauses fake async work on purpose, so a test can do something else in the middle (delete, edit). That is how the race-condition bugs were reproduced reliably.
+
+### Step 3: Rebuild the demo story
+1. **At the counter**: the reconstruction label, Kapil's two sentences, the counter, "Permesso di soggiorno?" plus the English meaning, and the words with meanings.
+2. **Find Sam's explanation**: two questions, one at a time, with "Not sure" always allowed. The card updates and marks the new sentences. "More details" holds the full form.
+3. **Rehearse the answer**: only answers that match the card are shown, plus the honest "I'm not sure" path. No score.
+4. **Leave with the next move**: Sam's answer to the permit question (chosen by meaning), one sourced next move, and one question for a real person.
+5. **Back at the counter**: the same picture and the same answer. Nothing is approved or booked. Kapil's community/PISA sentences. "Start my journey" and "Replay".
+
+**Key design decision:** the rehearsal *filters* choices by the card's facts. A user can't say something Sam hasn't confirmed, and when something is unknown the only honest answer is a question. That is the "distinctive interaction" from the brief, and the code enforces it, not just the wording.
+
+### Step 4: Accessibility and polish
+- Buttons say what happens next.
+- No text-size caps. At the largest sizes the buttons sit at the end of the page.
+- Stacked choices instead of segments at large sizes.
+- 44 pt tap targets.
+- VoiceOver jumps to each new rehearsal line.
+- Reduce Motion is respected.
+
+### Step 5: Look at it, fix what looked wrong, look again
+- Screenshots on the iPhone 17 simulator found three problems:
+  - the answered-question row stacked awkwardly;
+  - the Back button took half the bar, so the main label wrapped;
+  - only one of three new sentences was marked.
+- All three were fixed and re-shot.
+- Then checked dark mode, the largest text size, Increase Contrast, the "Not sure" branch, iPhone 17e and iPad Pro.
+- Icon at real sizes: fine at 60 pt, blurry at 29 pt.
+
+### Step 6: Verify and document
+- **Tests and checks:** 95/95 tests pass; the clean build has zero warnings; the glass linter is clean.
+- **Logs:** STAGES, this log and the AI log are updated. New file: `docs/USABILITY-TEST.md`.
+- **Push:** committed and pushed after Kapil approved.
+
+### What exists now
+| Area | State |
+|---|---|
+| **Demo** | 5 steps, about 150 s target, honest by construction |
+| **Personal journey** | Today, My Journey, Help, My card, rehearsal, appointments + reminders, After the visit, worry router |
+| **Content** | Sourced English JSON; every next move lists its sources |
+| **Tests** | 95 in 14 suites |
+| **Not done** | Usability test, real-device and VoiceOver checks, Kapil's own wording, human source review, Apple 2027 rule check |

@@ -141,10 +141,13 @@ final class AppModel {
             notice = AppNotice(title: "Couldn't delete", message: "Your data is still on this device. Try again. (\(error))")
             return false
         }
-        for a in personal.appointments { reminders.cancel(a.id) }
-        await reminders.reconcile([])
+        // Clear memory before any suspension point, so a save that runs while reminders are being
+        // removed starts from the empty state and cannot write the deleted data back.
+        let removed = personal.appointments
         personal = JourneyState()
         storeHealth = .ok
+        for a in removed { reminders.cancel(a.id) }
+        await reminders.reconcile(personal.appointments)
         notice = AppNotice(title: "Deleted", message: "Your answers, progress, appointments, notes and recovery copies were removed from this device.")
         return true
     }
@@ -162,7 +165,11 @@ final class AppModel {
         }
     }
 
-    func updateFacts(_ facts: SituationFacts) -> Bool { commit { $0.facts = facts } }
+    /// Card facts go through the same transitions as task statuses, so the card and My Journey agree.
+    func updateFacts(_ facts: SituationFacts) -> Bool {
+        guard let pack = content?.pack else { return false }
+        return commit { try StateTransitions.setFacts(facts, in: &$0, content: pack) }
+    }
 
     @discardableResult
     func setStatus(_ status: TaskStatus?, for taskID: String) -> Bool {
