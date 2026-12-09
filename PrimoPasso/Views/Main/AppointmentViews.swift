@@ -185,7 +185,17 @@ struct AppointmentDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $recordingVisit) { AfterVisitView() }
         .confirmationDialog("Delete this appointment and its reminders?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if model.deleteAppointment(appointmentID) { dismiss() } }
+            if model.followUpInstruction(for: appointmentID) != nil {
+                // Recorded for "come back for an appointment": say whether that visit still has to happen.
+                Button("Delete, and ask me for the new date", role: .destructive) {
+                    if model.deleteAppointment(appointmentID, followUp: .recordAgain) { dismiss() }
+                }
+                Button("Delete, the visit is no longer needed", role: .destructive) {
+                    if model.deleteAppointment(appointmentID, followUp: .noLongerNeeded) { dismiss() }
+                }
+            } else {
+                Button("Delete", role: .destructive) { if model.deleteAppointment(appointmentID) { dismiss() } }
+            }
         }
     }
 }
@@ -352,11 +362,13 @@ struct InstructionsView: View {
 }
 
 /// One recorded instruction: what it asks, edit it, finish it, or record the appointment it asks for.
+/// The editor holds only the fields it owns (`InstructionEdit`); Done and the follow-up link are
+/// always read live, so saving an older draft cannot undo them.
 struct InstructionDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let instructionID: UUID
-    @State private var draft: StaffInstruction?
+    @State private var edit: AppModel.InstructionEdit?
     @State private var hasReadyBy = false
     @State private var readyBy = Date()
     @State private var recordingAppointment = false
@@ -367,15 +379,16 @@ struct InstructionDetailView: View {
     var body: some View {
         Form {
             if let i = stored, let engine = model.engine {
+                let recorded = JourneyEngine.hasRecordedFollowUp(i, model.personal)
                 Section {
                     Label(i.kind.label, systemImage: i.kind.symbol).font(.headline)
-                    if let action = engine.instructionAction(i), !i.resolved {
+                    if !i.resolved && !recorded, let action = engine.instructionAction(i) {
                         Text(action.title).bold()
                         Text(action.reason).font(.subheadline).foregroundStyle(Color.inkSecondary)
                     }
                 } footer: { Text("Recorded by you after a visit. Not sourced guidance from Primo Passo.") }
 
-                if draft != nil {
+                if edit != nil {
                     Section("What was said") {
                         if i.kind == .bringDocument, let docs = model.content?.pack.phrases.documents {
                             Picker("Document", selection: binding(\.documentID)) {
@@ -389,25 +402,33 @@ struct InstructionDetailView: View {
                             if hasReadyBy { DatePicker("Ready by", selection: $readyBy, displayedComponents: .date) }
                         }
                         Button("Save changes") { saveEdits() }
-                            .disabled(edited == i || !model.canWrite)
+                            .disabled(edited == AppModel.InstructionEdit(i) || !model.canWrite)
                     }
                 }
 
                 if i.kind == .attendAppointment {
-                    Section("The appointment") {
-                        if let apptID = i.followUpAppointmentID, model.personal.appointments.contains(where: { $0.id == apptID }) {
+                    Section {
+                        if recorded, let apptID = i.followUpAppointmentID {
                             NavigationLink("Open the appointment you recorded") { AppointmentDetailView(appointmentID: apptID) }
+                            Button("Record a different date", systemImage: "calendar.badge.plus") { recordingAppointment = true }
+                                .disabled(!model.canWrite)
                         } else {
                             Button("Record the date from your paperwork", systemImage: "calendar.badge.plus") { recordingAppointment = true }
                                 .disabled(!model.canWrite)
                         }
+                    } header: { Text("The appointment") } footer: {
+                        if recorded { Text("A different date is linked instead; the earlier appointment stays in your list until you delete it.") }
                     }
                 }
 
                 Section {
                     Toggle("Done", isOn: Binding(get: { i.resolved }, set: { model.setInstructionResolved(i.id, $0) }))
                         .disabled(!model.canWrite)
-                } footer: { Text("Marking this done does not mark an official step complete, and does not record that you have a document.") }
+                } footer: {
+                    Text(i.kind == .attendAppointment
+                         ? "Turning this off means you need to record the date again. Done does not mark an official step complete."
+                         : "Marking this done does not mark an official step complete, and does not record that you have a document.")
+                }
 
                 Section {
                     Button("Delete", role: .destructive) { confirmDelete = true }.disabled(!model.canWrite)
@@ -427,25 +448,27 @@ struct InstructionDetailView: View {
         }
     }
 
-    private var edited: StaffInstruction? {
-        guard var d = draft else { return nil }
-        d.prepareBy = hasReadyBy ? RomeTime.calendarDay(for: readyBy) : nil
-        d.detail = d.detail.trimmingCharacters(in: .whitespacesAndNewlines)
-        return d
+    private var edited: AppModel.InstructionEdit? {
+        guard var e = edit else { return nil }
+        e.prepareBy = hasReadyBy ? RomeTime.calendarDay(for: readyBy) : nil
+        e.detail = e.detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        return e
     }
 
-    private func binding<T>(_ path: WritableKeyPath<StaffInstruction, T>) -> Binding<T> {
-        Binding(get: { draft![keyPath: path] }, set: { draft![keyPath: path] = $0 })
+    private func binding<T>(_ path: WritableKeyPath<AppModel.InstructionEdit, T>) -> Binding<T> {
+        Binding(get: { edit![keyPath: path] }, set: { edit![keyPath: path] = $0 })
     }
 
     private func load() {
         guard let i = stored else { return }
-        draft = i
-        if let d = i.prepareBy, let date = RomeTime.date(day: d, hour: 12, minute: 0) { hasReadyBy = true; readyBy = date }
+        edit = AppModel.InstructionEdit(i)
+        hasReadyBy = i.prepareBy != nil
+        if let d = i.prepareBy, let date = RomeTime.date(day: d, hour: 12, minute: 0) { readyBy = date }
     }
 
+    /// On failure the draft stays as typed, so nothing is lost; the model's notice explains why.
     private func saveEdits() {
-        if let e = edited, model.updateInstruction(e) { load() }
+        if let e = edited, model.editInstruction(instructionID, e) { load() }
     }
 }
 

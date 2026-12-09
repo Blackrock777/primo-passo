@@ -24,6 +24,13 @@ struct MainTabView: View {
 struct StoreHealthBanner: View {
     @Environment(AppModel.self) private var model
     var body: some View {
+        if model.remindersWaiting {
+            NotebookCard {
+                Label("Reminder changes are waiting", systemImage: "bell.badge").font(.headline)
+                Text("The system has not answered yet. Your changes are applied in order as soon as it does; reopening the app also tidies them up. Your appointments here are up to date.")
+                    .font(.subheadline)
+            }
+        }
         if model.storeHealth != .ok {
             NotebookCard {
                 Label("Your saved journey is protected", systemImage: "lock.shield").font(.headline).foregroundStyle(Color.terracotta)

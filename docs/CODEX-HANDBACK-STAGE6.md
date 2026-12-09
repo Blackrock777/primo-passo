@@ -1,5 +1,7 @@
 # Handback to Codex: Stage 5c source and Stage 6 (from Claude)
 
+> Superseded by `docs/CODEX-HANDBACK-STAGE6B.md`: the review script named below was replaced.
+
 Paste everything below the line into Codex.
 
 ---

@@ -1451,35 +1451,63 @@ private struct Boom: Error {}
     private let scene: RehearsalScene
     init() throws { scene = try loadContent().rehearsal }
 
-    /// The fact dimensions the content can state. The 27-combination walk below is complete only
-    /// while this set stays the same; a new dimension must be added to the walk.
+    /// Every fact a patch can state, found by reflection, so a new `FactPatch` property is noticed
+    /// here without anyone updating this test. The 27-state walk covers exactly these.
     @Test func theWalkCoversEveryFactTheContentCanState() {
         var dims: Set<String> = []
+        func unwrap(_ v: Any) -> Any? {
+            let m = Mirror(reflecting: v)
+            return m.displayStyle == .optional ? m.children.first?.value : v
+        }
         func note(_ p: FactPatch?) {
             guard let p else { return }
-            if p.permitIssued != nil { dims.insert("permitIssued") }
-            if p.permitApplicationSubmitted != nil { dims.insert("permitApplicationSubmitted") }
-            if let d = p.documentID { dims.insert("document:\(d)") }
+            for child in Mirror(reflecting: p).children {
+                guard let label = child.label, let value = unwrap(child.value) else { continue }
+                dims.insert(label == "documentID" ? "document:\(value)" : label)
+            }
         }
         for n in scene.nodes { note(n.claims); n.choices.forEach { note($0.patch); note($0.requires) } }
-        #expect(dims == ["permitIssued", "permitApplicationSubmitted", "document:permit-receipt"])
+        #expect(dims == ["permitIssued", "permitApplicationSubmitted", "document:permit-receipt", "documentHave"])
     }
 
-    /// Rules written by hand from the lines' meaning, independent of `patch` / `requires` / `claims`.
+    // Meaning rules written by hand from the displayed words, independent of patch / requires / claims.
+    // Every student line and every choice must appear in exactly one of these lists.
+    private static let receiptTrue: @Sendable (SituationFacts) -> Bool = { $0.documents["permit-receipt"] == true }
+    private static let receiptFalse: @Sendable (SituationFacts) -> Bool = { $0.documents["permit-receipt"] == false }
+    private static let factualChoices: [String: @Sendable (SituationFacts) -> Bool] = [
+        "have-permit": { $0.permitIssued == true },                 // "I have the permit."
+        "submitted": { $0.permitApplicationSubmitted == true },     // "I have submitted an application."
+        "not-applied": { $0.permitApplicationSubmitted == false },  // "I have not applied yet."
+        "unsure-receipt": receiptTrue,                              // "I have a receipt from the post office."
+        "unsure-not-applied": { $0.permitApplicationSubmitted == false },
+        "unsure-none": receiptFalse,                                // "I do not have the post-office receipt with me."
+        "receipt-yes": receiptTrue,                                 // "Yes, I have it with me."
+        "receipt-no": receiptFalse,                                 // "No, I did not bring it today."
+    ]
+    /// Uncertainty about the student's own knowledge, or a request: claims no fact.
+    private static let nonAssertiveChoices: Set<String> = ["unsure", "unsure-still", "receipt-unsure"]
+    private static let factualLines: [String: @Sendable (SituationFacts) -> Bool] = [
+        "submitted": { $0.permitApplicationSubmitted == true },
+        "not-applied": { $0.permitApplicationSubmitted == false },
+        "have-permit": { $0.permitIssued == true },
+        "missing": receiptFalse,                                    // "I do not have the receipt with me today."
+        "none-with-me": receiptFalse,                               // "I do not have the post-office receipt with me."
+    ]
+    private static let nonAssertiveLines: Set<String> = ["still-unsure", "receipt-unsure", "next-step"]
+
+    @Test func everyStudentLineAndChoiceIsClassified() {
+        let choices = scene.nodes.flatMap(\.choices)
+        for c in choices where c.label == "Next line" {
+            #expect(!Self.factualChoices.keys.contains(c.id))   // "Next line" moves on; it says nothing
+        }
+        let choiceIDs = Set(choices.filter { $0.label != "Next line" }.map(\.id))
+        #expect(choiceIDs == Set(Self.factualChoices.keys).union(Self.nonAssertiveChoices))
+        let lineIDs = Set(scene.nodes.filter { $0.speaker == .student }.map(\.id))
+        #expect(lineIDs == Set(Self.factualLines.keys).union(Self.nonAssertiveLines))
+        for id in Self.nonAssertiveLines { #expect(scene.node(id)?.claims == nil, "\(id)") }
+    }
+
     @Test func noReachableLineOrOfferedChoiceSaysSomethingUnconfirmed() throws {
-        let lineNeeds: [String: (SituationFacts) -> Bool] = [
-            "submitted": { $0.permitApplicationSubmitted == true },
-            "not-applied": { $0.permitApplicationSubmitted == false },
-            "have-permit": { $0.permitIssued == true },
-            "none-with-me": { $0.documents["permit-receipt"] == false },
-            "missing": { $0.documents["permit-receipt"] == false },
-        ]
-        let choiceNeeds: [String: (SituationFacts) -> Bool] = [
-            "receipt-yes": { $0.documents["permit-receipt"] == true },
-            "unsure-receipt": { $0.documents["permit-receipt"] == true },
-            "receipt-no": { $0.documents["permit-receipt"] == false },
-        ]
-        for c in choiceNeeds.keys { #expect(scene.nodes.contains { $0.choices.contains { $0.id == c } }, "\(c) missing") }
         let values: [Bool?] = [true, false, nil]
         for submitted in values { for issued in values { for receipt in values {
             var f = SituationFacts(permitApplicationSubmitted: submitted, permitIssued: issued)
@@ -1487,14 +1515,24 @@ private struct Boom: Error {}
             var frontier = [RehearsalEngine.start(scene)], seen: Set<String> = []
             while let st = frontier.popLast() {
                 guard seen.insert(st.nodeID).inserted else { continue }
-                if let rule = lineNeeds[st.nodeID] { #expect(rule(f), "line \(st.nodeID) reached with \(f)") }
+                if let rule = Self.factualLines[st.nodeID] { #expect(rule(f), "line \(st.nodeID) reached with \(f)") }
                 let node = try #require(scene.node(st.nodeID))
                 for c in RehearsalEngine.honestChoices(node, facts: f, scene: scene) {
-                    if let rule = choiceNeeds[c.id] { #expect(rule(f), "choice \(c.id) offered with \(f)") }
+                    if let rule = Self.factualChoices[c.id] { #expect(rule(f), "choice \(c.id) offered with \(f)") }
                     frontier.append(try #require(RehearsalEngine.choose(c.id, state: st, scene: scene)))
                 }
             }
         } } }
+    }
+
+    /// The narrowed line no longer says anything about papers other than the receipt.
+    @Test func theNoReceiptLineIsAboutTheReceiptOnly() throws {
+        let line = try #require(scene.node("none-with-me")).text.lowercased()
+        let label = try #require(scene.nodes.flatMap(\.choices).first { $0.id == "unsure-none" }).label.lowercased()
+        for text in [line, label] {
+            #expect(text.contains("receipt"))
+            #expect(!text.contains("any of these") && !text.contains("none of these"))
+        }
     }
 }
 
@@ -1602,15 +1640,105 @@ private struct Boom: Error {}
         #expect(plan.primary.reason.contains("Staff asked you to bring: 4 photos"))
     }
 
-    @Test func editingKeepsTheKindAndTheRecordedDate() throws {
+    // Codex A: an editor opened before "Done" must not undo it, nor drop a follow-up link.
+    @Test func anOlderEditorDraftCannotUndoDoneOrTheFollowUpLink() async throws {
         let model = makeModel(InMemoryStateStore(pilotState()))
+        let bring = try #require(model.addInstruction(.bringDocument, detail: "copy"))
+        var draft = AppModel.InstructionEdit(try #require(model.personal.instructions.first { $0.id == bring }))
+        #expect(model.setInstructionResolved(bring, true))                 // changed after the draft was made
+        draft.detail = "  two copies  "
+        #expect(model.editInstruction(bring, draft))
+        let saved = try #require(model.personal.instructions.first { $0.id == bring })
+        #expect(saved.resolved && saved.detail == "two copies" && saved.kind == .bringDocument)
+
+        let back = try #require(model.addInstruction(.attendAppointment, detail: "fingerprints"))
+        let stale = AppModel.InstructionEdit(try #require(model.personal.instructions.first { $0.id == back }))
+        let appt = Appointment(id: UUID(), title: "Questura", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 3, day: 3),
+                               hour: 9, minute: 0, isSample: false, reminders: [])
+        _ = await model.saveAppointment(appt)
+        #expect(model.linkFollowUp(instructionID: back, appointmentID: appt.id))
+        #expect(model.editInstruction(back, stale))
+        let linked = try #require(model.personal.instructions.first { $0.id == back })
+        #expect(linked.followUpAppointmentID == appt.id && linked.resolved)
+    }
+
+    @Test func aFailedEditChangesNothing() throws {
+        let store = FailingStore(pilotState()); store.failSave = false
+        let model = makeModel(store)
         let id = try #require(model.addInstruction(.bringDocument, detail: "copy"))
-        var e = try #require(model.personal.instructions.first)
-        e.kind = .note; e.recordedOn = CalendarDay(year: 2020, month: 1, day: 1); e.detail = "  two copies  "
-        #expect(model.updateInstruction(e))
-        let saved = try #require(model.personal.instructions.first { $0.id == id })
-        #expect(saved.kind == .bringDocument && saved.recordedOn == CalendarDay(year: 2027, month: 2, day: 10))
-        #expect(saved.detail == "two copies")
+        store.failSave = true
+        #expect(!model.editInstruction(id, .init(detail: "changed", documentID: nil, prepareBy: nil, forAppointmentID: nil)))
+        #expect(model.personal.instructions.first?.detail == "copy")
+        #expect(model.notice != nil)
+    }
+
+    // Codex B: the follow-up lifecycle.
+    private func recordedFollowUp(_ model: AppModel) async throws -> (UUID, Appointment) {
+        let id = try #require(model.addInstruction(.attendAppointment, detail: "fingerprints"))
+        let appt = Appointment(id: UUID(), title: "Questura", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 3, day: 3),
+                               hour: 9, minute: 0, isSample: false, reminders: [])
+        _ = await model.saveAppointment(appt)
+        #expect(model.linkFollowUp(instructionID: id, appointmentID: appt.id))
+        return (id, appt)
+    }
+
+    @Test func deletingTheRecordedAppointmentAsksForTheDateAgain() async throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        let (id, appt) = try await recordedFollowUp(model)
+        #expect(model.followUpInstruction(for: appt.id)?.id == id)
+        #expect(model.deleteAppointment(appt.id, followUp: .recordAgain))
+        let i = try #require(model.personal.instructions.first)
+        #expect(!i.resolved && i.followUpAppointmentID == nil)
+        #expect(engine.plan(state: model.personal, clock: model.clock).primary.title == "Record the date of your next appointment")
+    }
+
+    @Test func deletingItAsNoLongerNeededKeepsItDone() async throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        let (id, appt) = try await recordedFollowUp(model)
+        #expect(model.deleteAppointment(appt.id, followUp: .noLongerNeeded))
+        let i = try #require(model.personal.instructions.first { $0.id == id })
+        #expect(i.resolved && i.followUpAppointmentID == nil)
+        #expect(JourneyEngine.openInstructions(model.personal).isEmpty)
+    }
+
+    @Test func reopeningMeansRecordItAgainAndKeepsTheOldAppointment() async throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        let (id, appt) = try await recordedFollowUp(model)
+        #expect(model.setInstructionResolved(id, false))
+        #expect(model.personal.instructions.first?.followUpAppointmentID == nil)
+        #expect(model.personal.appointments.contains { $0.id == appt.id })
+        #expect(engine.plan(state: model.personal, clock: model.clock).primary.kind == .instruction(id))
+    }
+
+    @Test func aLinkToAMissingAppointmentNeverHidesAnOpenInstruction() throws {
+        var s = pilotState()      // e.g. data written by an earlier build
+        s.instructions = [StaffInstruction(id: UUID(), kind: .attendAppointment, detail: "", recordedOn: CalendarDay(year: 2027, month: 2, day: 9),
+                                           resolved: false, followUpAppointmentID: UUID())]
+        #expect(JourneyEngine.openInstructions(s).count == 1)
+        #expect(engine.plan(state: s, clock: clock(2027, 2, 10)).primary.kind == .instruction(s.instructions[0].id))
+    }
+
+    @Test func recordingADifferentDateRelinks() async throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        let (id, first) = try await recordedFollowUp(model)
+        let second = Appointment(id: UUID(), title: "Questura", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 3, day: 9),
+                                 hour: 9, minute: 0, isSample: false, reminders: [])
+        _ = await model.saveAppointment(second)
+        #expect(model.linkFollowUp(instructionID: id, appointmentID: second.id))
+        #expect(model.followUpInstruction(for: second.id)?.id == id && model.followUpInstruction(for: first.id) == nil)
+        #expect(model.deleteAppointment(first.id))                       // the old one no longer affects it
+        #expect(model.personal.instructions.first?.resolved == true)
+    }
+
+    @Test func deletingAVisitKeepsWhatToBringButUnlinksIt() async throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        let appt = Appointment(id: UUID(), title: "Questura", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 2, day: 14),
+                               hour: 9, minute: 0, isSample: false, reminders: [])
+        _ = await model.saveAppointment(appt)
+        let id = try #require(model.addInstruction(.bringDocument, detail: "photos", forAppointmentID: appt.id))
+        #expect(model.deleteAppointment(appt.id))
+        let i = try #require(model.personal.instructions.first { $0.id == id })
+        #expect(!i.resolved && i.forAppointmentID == nil)
     }
 
     @Test func instructionsSavedBeforeStage6StillLoad() throws {
@@ -1625,5 +1753,78 @@ private struct Boom: Error {}
         for s in try loadContent().sources where s.editorialStatus != .reviewedByAuthor {
             #expect(!s.checkLine.contains("Checked by a person"))
         }
+    }
+}
+
+@Suite @MainActor struct ReminderLiveness {
+    private func appt(day: Int) -> Appointment {
+        Appointment(id: UUID(), title: "Visit", place: "", taskID: nil, day: CalendarDay(year: 2027, month: 2, day: day),
+                    hour: 10, minute: 0, isSample: false, reminders: ReminderOffset.allCases)
+    }
+
+    /// A call that never returns: every caller still gets an answer in bounded time, the backlog is
+    /// visible, and when the system finally answers, the work runs in order with no stale reminder.
+    @Test func aNeverReturningCallIsBoundedVisibleAndRecoversCleanly() async throws {
+        let fake = FakeScheduler(); fake.auth = .authorized; fake.addGate = Gate()
+        let model = makeModel(InMemoryStateStore(pilotState()), scheduler: fake)
+        model.reminders.responseTimeout = .milliseconds(100)
+        let a = appt(day: 20)
+        #expect(await model.saveAppointment(a) == .delayed)
+        #expect(model.deleteAppointment(a.id))                       // returns at once
+        #expect(await model.reminders.reconcile { [] } == false)     // bounded, not finished
+        while !model.remindersWaiting { try await Task.sleep(for: .milliseconds(20)) }
+        fake.addGate?.open()                                         // the late completion arrives
+        await model.reminders.drained()
+        while model.remindersWaiting { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(fake.pending.isEmpty)                                // the late add was removed by the queued cancel
+    }
+
+    @Test func deletingAllDataAnswersEvenIfTheSystemIsStuck() async throws {
+        let fake = FakeScheduler(); fake.auth = .authorized
+        let model = makeModel(InMemoryStateStore(pilotState()), scheduler: fake)
+        model.reminders.responseTimeout = .milliseconds(100)
+        let a = appt(day: 20)
+        #expect(await model.saveAppointment(a) == .scheduled(2))
+        fake.pendingGate = Gate()
+        #expect(await model.deletePersonalData())
+        #expect(model.notice?.message.contains("waiting for the system") == true)
+        #expect(model.personal.appointments.isEmpty)
+        fake.pendingGate?.open()
+        await model.reminders.drained()
+        #expect(fake.pending.isEmpty)
+    }
+
+    /// The app closed while cleanup was waiting. On the next launch the system still holds the old
+    /// reminders; launch reconciliation removes them.
+    @Test func reopeningTheAppFinishesAnInterruptedCleanup() async throws {
+        let store = InMemoryStateStore(pilotState())
+        let stuck = FakeScheduler(); stuck.auth = .authorized
+        let first = makeModel(store, scheduler: stuck)
+        let a = appt(day: 20)
+        _ = await first.saveAppointment(a)
+        stuck.addGate = Gate()
+        first.reminders.responseTimeout = .milliseconds(50)
+        #expect(first.deleteAppointment(a.id))                      // cancel queued; never runs: the app quits
+        let system = FakeScheduler(); system.auth = .authorized
+        system.pending = Dictionary(uniqueKeysWithValues: ReminderService.identifiers(for: a.id).map { ($0, Date()) })
+        let relaunched = makeModel(store, scheduler: system)
+        await relaunched.reconcileReminders()
+        #expect(system.pending.isEmpty)
+        stuck.addGate?.open()
+    }
+
+    /// Only the request that opened the permission prompt waits past the deadline.
+    @Test func aQueuedCallerDoesNotInheritThePromptException() async throws {
+        let fake = FakeScheduler(); fake.requestGate = Gate()
+        let model = makeModel(InMemoryStateStore(pilotState()), scheduler: fake)
+        model.reminders.responseTimeout = .milliseconds(300)
+        let a = appt(day: 20), b = appt(day: 21)
+        let first = Task { await model.saveAppointment(a) }
+        await fake.requestGate?.untilWaiting()
+        #expect(await model.saveAppointment(b) == .delayed)          // queued behind the open prompt
+        fake.requestGate?.open()
+        #expect(await first.value == .scheduled(2))
+        await model.reminders.drained()
+        #expect(fake.pending.count == 4)
     }
 }

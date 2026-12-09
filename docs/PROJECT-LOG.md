@@ -346,3 +346,24 @@ It also asked for a lighter step 1, cause and effect in step 2, and a usability 
 - does the source sheet;
 - runs the usability test;
 - tests on a real iPhone.
+
+## 16. Stage 6b (2026-12-09): reliability and trust pass
+
+**Input:** Codex statically reviewed `cdb58e0`. Its verdict: the direction is right, but Stage 6 isn't finished. It reported five findings:
+- stale instruction drafts;
+- the follow-up lifecycle;
+- the review script erasing work;
+- an over-broad rehearsal line;
+- an unbounded reminder queue.
+
+**How it was done:**
+1. **Instructions:** the editor now owns only its own fields; Done and the follow-up link are always read live. The follow-up lifecycle is explicit: deleting asks whether the visit is still needed; reopening means "record it again".
+2. **Rehearsal:** narrowed the line to the receipt. Every student line and choice is now classified (factual with a hand-written rule, or non-assertive), with complete ID coverage. The fact scan uses reflection.
+3. **Source review:** replaced the overwrite script with a merge into `docs/SOURCE-REVIEW.csv`, keyed by stable IDs, with 7 Python tests. Coverage went from 99 to 193 claims.
+4. **Reminders:** every caller now gets a bounded answer, the backlog is visible, the permission exception is per request, and launch reconciliation repairs cleanup the app couldn't finish. The queue still never skips work.
+5. **Checks:**
+   - Swift: 147 tests, 4 green runs; clean build; linter.
+   - Python: 7 tests.
+   - Screenshots: Today in dark mode and at AX5.
+
+**Not done:** device checks, VoiceOver, usability test, and human source review (0/193). Not submission-ready.

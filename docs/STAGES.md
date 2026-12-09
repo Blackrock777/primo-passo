@@ -213,7 +213,7 @@ Codex pointed to these:
 | First setup | Progress questions sit behind "I have already started some steps" (off for new students). Hiding them discards unsaved answers there | none (UI) |
 | Demo | "More details" removed from the three-minute path; the full facts editor stays in personal mode | existing demo tests |
 | Copy | Scene note, Sam's description and the not-applied suggestion (Patronato, which is in PoliTO's source). See "Wording for Kapil" | `momentTermsAreGlossaryEntries` (still "not a transcript") |
-| Sources | `humanCheckedOn` and `checkLine`: "Checked by a person on …" only with a real date; otherwise "Read … · not yet checked by a person". The validator rejects a person-checked status with no date. `tools/make-source-review.py` generates `docs/SOURCE-REVIEW-SHEET.md` (99 rows, in Codex's order) | `aReadingDateIsNeverShownAsAPersonsCheck` |
+| Sources | `humanCheckedOn` and `checkLine`: "Checked by a person on …" only with a real date; otherwise "Read … · not yet checked by a person". The validator rejects a person-checked status with no date. `tools/make-source-review.py` generated `docs/SOURCE-REVIEW-SHEET.md` (99 rows) *(replaced in Stage 6b: the rerun erased human work)* | `aReadingDateIsNeverShownAsAPersonsCheck` |
 | Rehearsal | Hand-written meaning rules, independent of `patch`/`requires`/`claims`, checked on every reachable line for all 27 combinations. A guard test fails if the content ever states a fact dimension the walk doesn't cover. Back, restart and answer changes in the demo are also covered | `noReachableLineOrOfferedChoiceSaysSomethingUnconfirmed`, `theWalkCoversEveryFactTheContentCanState`, `changingTheAnswerRestartsTheExchangeAndBackStaysHonest` |
 | Facts | Idempotent normalisation; an unrelated edit doesn't restore a withdrawn answer; leaving the route keeps records, read-only | suite `Stage6Facts` |
 
@@ -258,3 +258,38 @@ Codex pointed to these:
 3. The scene note now reads: "The dialogue and Sam are fictional. It is not a transcript, and real offices may ask different questions." Is that accurate to you?
 4. Do you want expansion mentioned at all? The truthful line is: "The guidance is separated from the interface so another reviewed local guide could be added."
 5. Will you ask Apple whether an Italian staff-facing line is allowed? It stays out unless Apple says yes.
+
+## Stage 6b (2026-12-09): reliability and trust pass
+Built from Codex's static review of `cdb58e0`. Codex did not run Xcode, so its review is a code reading, not a device or live-source check.
+
+### Codex's five findings
+| # | Finding | Resolution | Tests |
+|---|---|---|---|
+| A | Saving an older instruction draft could undo Done or drop a follow-up link | The editor holds only the fields it owns (`AppModel.InstructionEdit`: detail, document, ready-by, visit). `editInstruction` writes only those. Done, the link, the kind and the recorded date are always read live | `anOlderEditorDraftCannotUndoDoneOrTheFollowUpLink`, `aFailedEditChangesNothing` |
+| B | A follow-up could not come back after its appointment was deleted or Done was turned off | Explicit lifecycle. Deleting a linked appointment asks whether the visit still has to happen: "ask me for the new date" reopens the instruction; "no longer needed" keeps it done. Either way the link is cleared. Turning Done off on a "come back" means "record it again" and clears the link (the old appointment stays). "Record a different date" relinks. A link to a missing appointment never hides an open instruction. Deleting a visit keeps what-to-bring items but unlinks them | `deletingTheRecordedAppointmentAsksForTheDateAgain`, `deletingItAsNoLongerNeededKeepsItDone`, `reopeningMeansRecordItAgainAndKeepsTheOldAppointment`, `aLinkToAMissingAppointmentNeverHidesAnOpenInstruction`, `recordingADifferentDateRelinks`, `deletingAVisitKeepsWhatToBringButUnlinksIt` |
+| C | Rerunning the review script erased human review work; contact IDs repeated | Replaced by `tools/source_review.py` and a durable `docs/SOURCE-REVIEW.csv` with stable row IDs. Merge rules: unchanged rows keep their review; changed text or URL becomes "changed: recheck" (passage kept, old decision moved to notes); removed rows with work are kept. Writes are atomic. Coverage grew from 99 to 193 rows: what-if-missing, glossary detail, resource "why it helps", offers, contact notes, scope messages, help topics' resource sources, and the staff/guide lines and notes of the rehearsal. Contacts are keyed by kind and value | `tools/test_source_review.py`: 7 tests (second run keeps work, changed claim flagged, changed URL flagged, removed rows kept, unique IDs, coverage, never marks reviewed) |
+| D | "I have none of these with me" claimed more than receipt = no | Narrowed to "I do not have the post-office receipt with me." (choice and spoken line). Every student line and every choice is now classified as factual (with a hand-written rule) or non-assertive, and the test fails if any ID is unclassified. The fact-dimension scan uses reflection, so a new `FactPatch` property is noticed automatically. The 27-state walk stays | `everyStudentLineAndChoiceIsClassified`, `noReachableLineOrOfferedChoiceSaysSomethingUnconfirmed`, `theNoReceiptLineIsAboutTheReceiptOnly`, `theWalkCoversEveryFactTheContentCanState` |
+| E | A never-returning system call blocks the queue; cleanup callers had no bounded answer; the permission exception was service-wide | The queue still never skips work (skipping could leave a stale reminder). Bounded answers: sync gives `.delayed`; `reconcile` returns `false`; deleting all data finishes and says cleanup is waiting. `settled()` and `drained()` drive a visible "Reminder changes are waiting" note on Today. Launch reconciliation finishes cleanup interrupted by closing the app. The permission exception now belongs only to the request that opened the prompt (`permissionOwner`) | suite `ReminderLiveness`: never-returning call (bounded, visible, late completion removed), delete-all while stuck, reopened app finishes cleanup, queued caller does not inherit the prompt exception |
+
+**What is bounded, precisely:**
+- Every caller's wait is bounded by `responseTimeout`. The one exception is the request whose permission prompt is on screen.
+- The queue itself is **not** bounded: if the system never answers, later reminder changes wait (visibly), and launch reconciliation repairs them next time.
+
+### Validation actually performed
+- `xcodebuild test`: **147 tests in 24 suites pass**, 4 consecutive runs (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero warnings. Liquid Glass linter: 0/0/0.
+- `python3 -I tools/test_source_review.py`: 7 tests pass.
+- Simulator screenshots in `docs/screenshots/stage6b/`: Today in dark mode and at AX5 (text wraps and scrolls), plus the unsure rehearsal branch.
+
+### Human validation: not done (needs a device or people)
+| Check | Status |
+|---|---|
+| Airplane mode on a real iPhone | pending |
+| VoiceOver: reading order of Today, the staff card, the after-visit sheet | pending |
+| Largest Dynamic Type on a device | simulator screenshots only |
+| Reduce Motion | pending (code respects it; not observed) |
+| Notifications denied | covered by fake-scheduler tests only |
+| Foundation Models unavailable | keyword fallback tested with a fake only |
+| First-time user timed through the demo without coaching | pending (`docs/USABILITY-TEST.md`) |
+| Human source review | **0 of 193 rows reviewed** |
+
+This is not submission-ready: the human checks above are still open.

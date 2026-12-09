@@ -51,7 +51,10 @@ final class ReminderService {
     /// - the queue drains when the system answers, and launch reconciliation removes leftovers.
     /// The wait is not cut short while the student is answering the permission prompt.
     var responseTimeout: Duration = .seconds(10)
-    private var awaitingPermission = false
+    /// Which queued operation is showing the permission prompt. Only that operation's caller keeps
+    /// waiting past the timeout; callers queued behind it are told `.delayed` like any other.
+    private var permissionOwner: Int?
+    private var nextSequence = 0
 
     init(scheduler: NotificationScheduler, clock: AppClock) {
         self.scheduler = scheduler; self.clock = clock
@@ -68,30 +71,58 @@ final class ReminderService {
     }
 
     /// Queues `op` to run after every previously queued operation has finished.
-    /// The predecessor is captured before the tail is replaced, and an operation only ever awaits
-    /// work queued before it, so the chain cannot wait on itself. Operations never throw, so one
-    /// failure cannot stop the work behind it.
-    private func enqueue<T: Sendable>(_ op: @escaping @MainActor () async -> T) -> Task<T, Never> {
+    ///
+    /// What is guaranteed:
+    /// - Order: the predecessor is captured before the tail is replaced, and an operation only awaits
+    ///   work queued before it, so the chain cannot wait on itself or on later work.
+    /// - Progress after failure: operations never throw, so a failed call does not stop the work behind it.
+    ///
+    /// What is not guaranteed, and how it is handled: if the system never answers a call, everything
+    /// behind it waits. Nothing is skipped (skipping could let a stale reminder survive). Instead every
+    /// caller gets a bounded answer (`.delayed`, or `false` from cleanup), `AppModel.remindersWaiting`
+    /// shows the backlog, and launch reconciliation tidies up if the app is closed first.
+    private func enqueue<T: Sendable>(_ op: @escaping @MainActor (Int) async -> T) -> (task: Task<T, Never>, sequence: Int) {
+        nextSequence += 1
+        let sequence = nextSequence
         let previous = tail
         let task = Task { @MainActor in
             await previous?.value
-            return await op()
+            return await op(sequence)
         }
         tail = Task { _ = await task.value }
-        return task
+        return (task, sequence)
     }
 
     /// The caller's view of a queued sync: its result, or `.delayed` if the system is slow.
-    private func outcome(of task: Task<ReminderOutcome, Never>) async -> ReminderOutcome {
+    private func outcome(of task: Task<ReminderOutcome, Never>, sequence: Int) async -> ReminderOutcome {
         while true {
             do {
                 return try await Deadline.run(responseTimeout) { await task.value }
             } catch is Deadline.TimedOut {
-                if awaitingPermission { continue }   // the student is reading the system prompt
+                if permissionOwner == sequence { continue }   // this request's prompt is on screen
                 return .delayed
             } catch {
-                return .delayed                      // the caller went away; the work stays queued
+                return .delayed                               // the caller went away; the work stays queued
             }
+        }
+    }
+
+    /// Whether `task` finishes within `responseTimeout`. The work itself is never abandoned.
+    private func finishes<T: Sendable>(_ task: Task<T, Never>) async -> Bool {
+        do { _ = try await Deadline.run(responseTimeout) { await task.value }; return true } catch { return false }
+    }
+
+    /// True if everything queued so far finishes within `responseTimeout`.
+    func settled() async -> Bool {
+        guard let t = tail else { return true }
+        return await finishes(t)
+    }
+
+    /// Waits until the queue is empty, including work added while waiting.
+    func drained() async {
+        while let t = tail {
+            await t.value
+            if tail == t { return }
         }
     }
 
@@ -102,10 +133,11 @@ final class ReminderService {
     /// Permission is requested only here, i.e. only after the student chose a reminder.
     func sync(_ appt: Appointment) async -> ReminderOutcome {
         let mine = begin(appt.id)
-        return await outcome(of: enqueue { [self] in await performSync(appt, op: mine) })
+        let queued = enqueue { [self] seq in await performSync(appt, op: mine, sequence: seq) }
+        return await outcome(of: queued.task, sequence: queued.sequence)
     }
 
-    private func performSync(_ appt: Appointment, op mine: Int) async -> ReminderOutcome {
+    private func performSync(_ appt: Appointment, op mine: Int, sequence: Int) async -> ReminderOutcome {
         guard isCurrent(mine, appt.id) else { return .superseded }   // a newer edit or delete is queued behind us
         scheduler.remove(ids: Self.identifiers(for: appt.id))
         if appt.isSample { return .sampleNotScheduled }
@@ -115,9 +147,9 @@ final class ReminderService {
         switch await scheduler.authorization() {
         case .denied: return .denied
         case .notDetermined:
-            awaitingPermission = true
+            permissionOwner = sequence
             let granted = await scheduler.requestAuthorization()
-            awaitingPermission = false
+            permissionOwner = nil
             guard granted else { return .denied }
         case .authorized: break
         }
@@ -143,7 +175,7 @@ final class ReminderService {
     func cancel(_ appointmentID: UUID) {
         _ = begin(appointmentID)
         let ids = Self.identifiers(for: appointmentID)
-        _ = enqueue { [scheduler] in scheduler.remove(ids: ids) }
+        _ = enqueue { [scheduler] _ in scheduler.remove(ids: ids) }
     }
 
     private func begin(_ id: UUID) -> Int {
@@ -157,15 +189,18 @@ final class ReminderService {
     /// Removes pending reminders for appointments that no longer exist or no longer want them.
     /// `current` is read after the system answers, inside the queue, so an appointment saved
     /// meanwhile is never treated as stale.
-    func reconcile(current: @escaping @MainActor () -> [Appointment]) async {
-        await enqueue { [self] in
+    /// Returns whether it finished within `responseTimeout`; if not, it still runs, in order.
+    @discardableResult
+    func reconcile(current: @escaping @MainActor () -> [Appointment]) async -> Bool {
+        let queued = enqueue { [self] _ in
             let pending = await scheduler.pendingIdentifiers()
             let wanted = Set(current().filter { !$0.isSample }.flatMap { a in
                 a.reminders.map { Self.identifier(a.id, $0) }
             })
             let stale = pending.filter { $0.hasPrefix(Self.prefix) && !wanted.contains($0) }
             if !stale.isEmpty { scheduler.remove(ids: stale) }
-        }.value
+        }
+        return await finishes(queued.task)
     }
 }
 

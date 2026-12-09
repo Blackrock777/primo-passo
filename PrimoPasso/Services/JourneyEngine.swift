@@ -173,7 +173,7 @@ struct JourneyEngine: Sendable {
     /// Instructions that still ask the student to do something, in the order Today shows them.
     static func openInstructions(_ state: JourneyState) -> [StaffInstruction] {
         state.instructions
-            .filter { !$0.resolved && $0.kind != .note && !($0.kind == .attendAppointment && $0.followUpAppointmentID != nil) }
+            .filter { !$0.resolved && $0.kind != .note && !hasRecordedFollowUp($0, state) }
             .enumerated()
             .sorted { a, b in
                 switch (a.element.prepareBy, b.element.prepareBy) {
@@ -184,6 +184,12 @@ struct JourneyEngine: Sendable {
                 }
             }
             .map(\.element)
+    }
+
+    /// A "come back" instruction is acted on only while the appointment it points to still exists.
+    static func hasRecordedFollowUp(_ i: StaffInstruction, _ state: JourneyState) -> Bool {
+        guard i.kind == .attendAppointment, let id = i.followUpAppointmentID else { return false }
+        return state.appointments.contains { $0.id == id }
     }
 
     /// The student's own words, plus the shared document name if they picked one.
@@ -206,7 +212,6 @@ struct JourneyEngine: Sendable {
             let ready = i.prepareBy.map { " You chose to have it ready by \($0.day)/\($0.month)/\($0.year)." } ?? ""
             return NextAction(kind: .instruction(i.id), title: "Bring: \(thing(for: i))", reason: recorded + ready)
         case .attendAppointment:
-            guard i.followUpAppointmentID == nil else { return nil }
             let what = i.detail.isEmpty ? "" : " for: \(i.detail)"
             return NextAction(kind: .instruction(i.id), title: "Record the date of your next appointment",
                               reason: "Staff asked you to come back\(what). Copy the exact date and time from your paperwork; the app does not guess it.")

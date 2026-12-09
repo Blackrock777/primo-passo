@@ -41,6 +41,8 @@ final class AppModel {
     private(set) var personal = JourneyState()
     private(set) var storeHealth: StoreHealth = .ok
     var notice: AppNotice?
+    /// Reminder changes are queued behind a system call that has not answered yet. Shown on Today.
+    private(set) var remindersWaiting = false
     var mode: Mode = .launch
     var demo: DemoSession?
 
@@ -147,15 +149,32 @@ final class AppModel {
         personal = JourneyState()
         storeHealth = .ok
         for a in removed { reminders.cancel(a.id) }
-        await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
-        notice = AppNotice(title: "Deleted", message: "Your answers, progress, appointments, notes and recovery copies were removed from this device.")
+        let cleaned = await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
+        let reminderNote = cleaned ? ""
+            : " Removing their scheduled reminders is waiting for the system. It finishes on its own, or the next time you open the app."
+        notice = AppNotice(title: "Deleted",
+                           message: "Your answers, progress, appointments, notes and recovery copies were removed from this device." + reminderNote)
+        if !cleaned { watchReminderQueue() }
         return true
     }
 
-    /// Removes orphaned or duplicate pending reminders left from a previous run.
+    /// Removes orphaned or duplicate pending reminders left from a previous run (or a cleanup that
+    /// was still waiting when the app closed).
     func reconcileReminders() async {
         guard canWrite else { return }
-        await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
+        if !(await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }) { watchReminderQueue() }
+    }
+
+    /// Shows `remindersWaiting` while queued reminder work is stuck behind the system, and clears it
+    /// when the queue has drained.
+    func watchReminderQueue() {
+        Task { [weak self] in
+            guard let self else { return }
+            if await reminders.settled() { return }
+            remindersWaiting = true
+            await reminders.drained()
+            remindersWaiting = false
+        }
     }
 
     // MARK: Profile, facts, tasks
@@ -188,7 +207,7 @@ final class AppModel {
             try change(&s)
             cancelled = Self.clearRemindersForNewlyFinishedTasks(&s, before: before)
         }
-        if ok { cancelled.forEach(reminders.cancel) }
+        if ok && !cancelled.isEmpty { cancelled.forEach(reminders.cancel); watchReminderQueue() }
         return ok
     }
 
@@ -246,13 +265,39 @@ final class AppModel {
             if let i = s.appointments.firstIndex(where: { $0.id == stored.id }) { s.appointments[i] = stored }
             else { s.appointments.append(stored) }
         }) else { return nil }
-        return await reminders.sync(stored)
+        let outcome = await reminders.sync(stored)
+        if outcome == .delayed { watchReminderQueue() }
+        return outcome
+    }
+
+    /// What happens to a "come back" instruction whose recorded appointment is deleted.
+    enum FollowUpOnDelete {
+        /// The visit still has to happen: ask for the new date again (the default).
+        case recordAgain
+        /// The follow-up is no longer needed: keep the instruction done.
+        case noLongerNeeded
+    }
+
+    /// The "come back" instruction this appointment was recorded for, if any.
+    func followUpInstruction(for appointmentID: UUID) -> StaffInstruction? {
+        personal.instructions.first { $0.kind == .attendAppointment && $0.followUpAppointmentID == appointmentID }
     }
 
     @discardableResult
-    func deleteAppointment(_ id: UUID) -> Bool {
-        guard commit({ $0.appointments.removeAll { $0.id == id } }) else { return false }
+    func deleteAppointment(_ id: UUID, followUp: FollowUpOnDelete = .recordAgain) -> Bool {
+        guard commit({ s in
+            s.appointments.removeAll { $0.id == id }
+            // Never leave an instruction pointing at an appointment that no longer exists.
+            for i in s.instructions.indices where s.instructions[i].followUpAppointmentID == id {
+                s.instructions[i].followUpAppointmentID = nil
+                s.instructions[i].resolved = followUp == .noLongerNeeded
+            }
+            for i in s.instructions.indices where s.instructions[i].forAppointmentID == id {
+                s.instructions[i].forAppointmentID = nil   // still to bring, no longer tied to that visit
+            }
+        }) else { return false }
         reminders.cancel(id)
+        watchReminderQueue()
         return true
     }
 
@@ -269,24 +314,49 @@ final class AppModel {
         return commit { $0.instructions.append(item) } ? item.id : nil
     }
 
+    /// Reopening a "come back" instruction means "I need to record this again": its link is cleared,
+    /// so Today asks for the date. The appointment recorded earlier stays in the list.
     @discardableResult
     func setInstructionResolved(_ id: UUID, _ resolved: Bool) -> Bool {
-        commit { s in if let i = s.instructions.firstIndex(where: { $0.id == id }) { s.instructions[i].resolved = resolved } }
+        commit { s in
+            guard let i = s.instructions.firstIndex(where: { $0.id == id }) else { return }
+            s.instructions[i].resolved = resolved
+            if !resolved && s.instructions[i].kind == .attendAppointment { s.instructions[i].followUpAppointmentID = nil }
+        }
     }
 
     @discardableResult
     func deleteInstruction(_ id: UUID) -> Bool { commit { $0.instructions.removeAll { $0.id == id } } }
 
-    /// Saves an edited instruction (detail, document, ready-by date, visit). Kind and recorded date stay.
+    /// The fields the instruction editor owns. Everything else (done, follow-up link, kind,
+    /// recorded date) is read from the stored instruction at save time, so an editor opened
+    /// earlier can never undo a change made since.
+    struct InstructionEdit: Equatable {
+        var detail: String
+        var documentID: String?
+        var prepareBy: CalendarDay?
+        var forAppointmentID: UUID?
+
+        init(detail: String, documentID: String?, prepareBy: CalendarDay?, forAppointmentID: UUID?) {
+            self.detail = detail; self.documentID = documentID; self.prepareBy = prepareBy; self.forAppointmentID = forAppointmentID
+        }
+        init(_ i: StaffInstruction) {
+            self.init(detail: i.detail, documentID: i.documentID, prepareBy: i.prepareBy, forAppointmentID: i.forAppointmentID)
+        }
+    }
+
     @discardableResult
-    func updateInstruction(_ edited: StaffInstruction) -> Bool {
+    func editInstruction(_ id: UUID, _ edit: InstructionEdit) -> Bool {
         commit { s in
-            guard let i = s.instructions.firstIndex(where: { $0.id == edited.id }) else { return }
-            var keep = edited
-            keep.kind = s.instructions[i].kind
-            keep.recordedOn = s.instructions[i].recordedOn
-            keep.detail = edited.detail.trimmingCharacters(in: .whitespacesAndNewlines)
-            s.instructions[i] = keep
+            guard let i = s.instructions.firstIndex(where: { $0.id == id }) else { return }
+            s.instructions[i].detail = edit.detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            if s.instructions[i].kind == .bringDocument {
+                s.instructions[i].documentID = edit.documentID
+                s.instructions[i].prepareBy = edit.prepareBy
+                s.instructions[i].forAppointmentID = edit.forAppointmentID.flatMap { a in
+                    s.appointments.contains { $0.id == a } ? a : nil
+                }
+            }
         }
     }
 

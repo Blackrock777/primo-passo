@@ -1165,7 +1165,7 @@
           },
           {
             "id": "unsure-none",
-            "label": "I have none of these with me.",
+            "label": "I do not have the post-office receipt with me.",
             "next": "none-with-me",
             "patch": null,
             "requires": null
@@ -1305,8 +1305,8 @@
       {
         "id": "none-with-me",
         "speaker": "student",
-        "text": "I do not have any of these papers with me. Could you write down which document you need for my tax-code request?",
-        "note": "Not having a paper with you does not say whether you applied. Check your papers at home, or ask your university desk.",
+        "text": "I do not have the post-office receipt with me. Could you write down which document you need for my tax-code request?",
+        "note": "Not having the receipt with you does not say whether you applied. Check your papers at home, or ask your university desk.",
         "glossaryIDs": [],
         "isEnd": null,
         "choices": [
