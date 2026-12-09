@@ -23,6 +23,9 @@ enum ReminderOutcome: Equatable, Sendable {
     case failed(String)
     /// A newer edit or a delete replaced this request before it finished. Nothing of it remains scheduled.
     case superseded
+    /// The system did not answer within `responseTimeout`. The request stays queued in order and
+    /// runs when the system responds; the screen does not wait for it.
+    case delayed
 }
 
 /// Owns system notifications for recorded appointments.
@@ -42,6 +45,13 @@ final class ReminderService {
     /// All scheduler side effects run one at a time, in call order. `@MainActor` alone does not
     /// serialise work across `await`, so an older sync could otherwise interleave with a newer one.
     private var tail: Task<Void, Never>?
+    /// How long a caller waits for its own result. Recovery policy for a stalled system call:
+    /// - the caller is told `.delayed` (visible), never left waiting;
+    /// - the queue keeps its order, so later work never interleaves with the stalled call;
+    /// - the queue drains when the system answers, and launch reconciliation removes leftovers.
+    /// The wait is not cut short while the student is answering the permission prompt.
+    var responseTimeout: Duration = .seconds(10)
+    private var awaitingPermission = false
 
     init(scheduler: NotificationScheduler, clock: AppClock) {
         self.scheduler = scheduler; self.clock = clock
@@ -57,15 +67,32 @@ final class ReminderService {
         }
     }
 
-    /// Runs `op` after every previously queued operation has finished.
-    private func enqueue<T: Sendable>(_ op: @escaping @MainActor () async -> T) async -> T {
+    /// Queues `op` to run after every previously queued operation has finished.
+    /// The predecessor is captured before the tail is replaced, and an operation only ever awaits
+    /// work queued before it, so the chain cannot wait on itself. Operations never throw, so one
+    /// failure cannot stop the work behind it.
+    private func enqueue<T: Sendable>(_ op: @escaping @MainActor () async -> T) -> Task<T, Never> {
         let previous = tail
         let task = Task { @MainActor in
             await previous?.value
             return await op()
         }
         tail = Task { _ = await task.value }
-        return await task.value
+        return task
+    }
+
+    /// The caller's view of a queued sync: its result, or `.delayed` if the system is slow.
+    private func outcome(of task: Task<ReminderOutcome, Never>) async -> ReminderOutcome {
+        while true {
+            do {
+                return try await Deadline.run(responseTimeout) { await task.value }
+            } catch is Deadline.TimedOut {
+                if awaitingPermission { continue }   // the student is reading the system prompt
+                return .delayed
+            } catch {
+                return .delayed                      // the caller went away; the work stays queued
+            }
+        }
     }
 
     /// Waits until every queued scheduling operation has finished. For tests and shutdown.
@@ -75,7 +102,7 @@ final class ReminderService {
     /// Permission is requested only here, i.e. only after the student chose a reminder.
     func sync(_ appt: Appointment) async -> ReminderOutcome {
         let mine = begin(appt.id)
-        return await enqueue { [self] in await performSync(appt, op: mine) }
+        return await outcome(of: enqueue { [self] in await performSync(appt, op: mine) })
     }
 
     private func performSync(_ appt: Appointment, op mine: Int) async -> ReminderOutcome {
@@ -88,7 +115,10 @@ final class ReminderService {
         switch await scheduler.authorization() {
         case .denied: return .denied
         case .notDetermined:
-            guard await scheduler.requestAuthorization() else { return .denied }
+            awaitingPermission = true
+            let granted = await scheduler.requestAuthorization()
+            awaitingPermission = false
+            guard granted else { return .denied }
         case .authorized: break
         }
         var added: [String] = []
@@ -112,12 +142,8 @@ final class ReminderService {
     /// Removes this appointment's reminders, after any earlier scheduling for it has finished.
     func cancel(_ appointmentID: UUID) {
         _ = begin(appointmentID)
-        let previous = tail
         let ids = Self.identifiers(for: appointmentID)
-        tail = Task { @MainActor [scheduler] in
-            await previous?.value
-            scheduler.remove(ids: ids)
-        }
+        _ = enqueue { [scheduler] in scheduler.remove(ids: ids) }
     }
 
     private func begin(_ id: UUID) -> Int {
@@ -139,7 +165,7 @@ final class ReminderService {
             })
             let stale = pending.filter { $0.hasPrefix(Self.prefix) && !wanted.contains($0) }
             if !stale.isEmpty { scheduler.remove(ids: stale) }
-        }
+        }.value
     }
 }
 

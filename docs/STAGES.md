@@ -190,3 +190,71 @@ Built from Codex's review of Stage 5b. **Not committed or pushed** (per the brie
 - Kapil approves or rewrites the creator paragraphs, the scene label and all authored lines.
 - Icon legibility at 29 pt: ask Kapil.
 - **Packaging:** Codex checked Apple's 2027 rules. An Xcode app project is accepted, so no `.swiftpm` is needed. The ZIP (≤ 500 MB) must include the generated `PrimoPasso.xcodeproj`, not only `project.yml`.
+
+## Stage 6 (2026-12-09): the real visit loop
+Built from Codex's response to the Stage 5c handoff. Stage 5c was pushed first (`8bb7e1d`) so Codex can review its actual source.
+
+### Already in place before this stage (finished, not rebuilt)
+Codex pointed to these:
+- the staff card (`LargeCardView`);
+- after-visit recording (`AfterVisitView`, `InstructionsView`);
+- staff instructions on Today;
+- per-source dates (`SourceRecord`).
+
+### Changes
+| Area | Change | Tests |
+|---|---|---|
+| Reminders: stalled system | The caller gets `.delayed` after `responseTimeout` (10 s). The wait is not cut short while the permission prompt is open. The queue keeps its order and drains when the system answers. Launch reconciliation removes leftovers | `aStalledSchedulerIsReportedAndTheQueueRecoversInOrder`, `thePermissionPromptIsNotCutShort` |
+| Reminders: ordering | `cancel` now uses the same `enqueue` as sync and reconcile. Invariants are documented on `enqueue` | `aFailureDoesNotStopTheNextOperation`, `deletingThenRecordingANewAppointmentKeepsOnlyTheNewOne` |
+| Reminders: consequences | Profile answers, card facts and My Journey all go through `commitJourney`. A step that *becomes* done or not applicable stops its appointment's reminders. A reminder chosen later for an already-finished step is left alone | `completingAStepFromTheProfileClearsItsRemindersLikeMyJourneyDoes`, `aReminderChosenLaterForAFinishedStepIsLeftAlone` |
+| After the visit | Outcomes: bring a document / come back for an appointment / ask a person or office / not sure, save a note. The sheet previews "Your next step" before saving. Bring-a-document takes an optional ready-by date and visit. Come-back opens the appointment editor; cancelling it keeps "Record the date" on Today. Each instruction has an editable detail screen with Done. Done never marks an official step complete or records a document | suite `AfterTheVisit` (7 tests, including loading pre-Stage-6 data) |
+| Today | The primary action opens the instruction itself. Ordering: earliest ready-by, then oldest. An approaching visit lists what staff asked you to bring. "Who can help with this" plus an offline note. Parallel steps are links. "Show my card" opens the staff card in one tap; an empty card is never shown | covered by the plan tests above |
+| Staff card | "My situation", the confirmed facts, then the two requests (which procedure; write down the next step), Close. Read-aloud is optional, below a divider. No sources, editing or explanations | screenshot only |
+| First setup | Progress questions sit behind "I have already started some steps" (off for new students). Hiding them discards unsaved answers there | none (UI) |
+| Demo | "More details" removed from the three-minute path; the full facts editor stays in personal mode | existing demo tests |
+| Copy | Scene note, Sam's description and the not-applied suggestion (Patronato, which is in PoliTO's source). See "Wording for Kapil" | `momentTermsAreGlossaryEntries` (still "not a transcript") |
+| Sources | `humanCheckedOn` and `checkLine`: "Checked by a person on …" only with a real date; otherwise "Read … · not yet checked by a person". The validator rejects a person-checked status with no date. `tools/make-source-review.py` generates `docs/SOURCE-REVIEW-SHEET.md` (99 rows, in Codex's order) | `aReadingDateIsNeverShownAsAPersonsCheck` |
+| Rehearsal | Hand-written meaning rules, independent of `patch`/`requires`/`claims`, checked on every reachable line for all 27 combinations. A guard test fails if the content ever states a fact dimension the walk doesn't cover. Back, restart and answer changes in the demo are also covered | `noReachableLineOrOfferedChoiceSaysSomethingUnconfirmed`, `theWalkCoversEveryFactTheContentCanState`, `changingTheAnswerRestartsTheExchangeAndBackStaysHonest` |
+| Facts | Idempotent normalisation; an unrelated edit doesn't restore a withdrawn answer; leaving the route keeps records, read-only | suite `Stage6Facts` |
+
+### State transitions (Codex question 2)
+| Start | Action | Result |
+|---|---|---|
+| Pilot, nothing recorded | Card: submitted = yes | `permit-submit` = submitted |
+| permit-submit submitted, fingerprinting waiting | Card: "Not sure" | both statuses unanswered; Today stops suggesting fingerprinting |
+| Card: not applied, nothing in progress | Card: "Not sure" | nothing to clear |
+| permit-submit not started (from "not applied") | Card: "Not sure" | permit-submit unanswered |
+| Withdrawn submitted | Card: passport = have | submitted stays unknown; status stays unanswered |
+| Any pilot state | Card: issued = yes | route → out of scope (existing permit); progress kept, read-only; no first-application step |
+| EU route, card submitted = yes | Profile → pilot, no progress answers | permit-submit = submitted (aligned with the card) |
+| Pilot | Profile → EU | notes and instructions kept; checklist read-only |
+| v1 file with `tc-passport`, `qf-originals`, `pk-enrolment` | Migrate | checklist values kept; no document fact set |
+| Any | Normalise twice | identical state |
+| Appointment for health cover with reminders | Profile: health cover = have receipt | reminders cancelled; appointment kept |
+
+### Validation actually performed
+- `xcodebuild test`: **134 tests in 23 suites pass**, 4 consecutive runs (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero warnings. Liquid Glass linter: 0/0/0.
+- One test was timing-sensitive on its first full run (`thePermissionPromptIsNotCutShort`, 50 ms limit under load). The margins were widened; the behaviour was not changed.
+- Screenshots in `docs/screenshots/stage6/`, checked by eye:
+  - Today with a recorded instruction (seeded with the DEBUG `-seedPersonal` flag);
+  - the staff card at default size and at AX5;
+  - demo step 2 without "More details".
+
+### Not done, and why
+- **No bilingual staff text.** Apple's published rule says "All content must be in English". Kapil may ask Apple; Claude does not contact Apple for him.
+- **No widgets, shortcuts or Lock Screen card.** Deferred until the basic path is tested.
+- **No city selector or expansion work.** Scope stays a Turin pilot: the route engine supports Turin situations, and PoliTO-only services need an explicit PoliTO answer. Copy should say "Turin", with PoliTO details where they apply.
+
+### Still pending
+- Real-device checks: offline launch, model unavailable, VoiceOver, AX5, speech interruptions, notifications, persistence.
+- The usability study.
+- Human source review (fill in the sheet).
+- Kapil's wording decisions.
+- The icon.
+
+### Wording for Kapil (answer before submission)
+1. Codex's B: "I built Primo Passo to help the next student explain their situation and know what to do next." Use it, or keep your current sentence?
+2. Codex's C: "I also didn't know who to ask for help. I hadn't heard of PISA." Use it, or keep the current longer sentence?
+3. The scene note now reads: "The dialogue and Sam are fictional. It is not a transcript, and real offices may ask different questions." Is that accurate to you?
+4. Do you want expansion mentioned at all? The truthful line is: "The guidance is separated from the interface so another reviewed local guide could be added."
+5. Will you ask Apple whether an Italian staff-facing line is allowed? It stays out unless Apple says yes.

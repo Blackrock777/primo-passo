@@ -22,6 +22,7 @@
 		910CAD2A7217819C5D721168 /* ContentRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 817442B26D911E3EBB1CACC9 /* ContentRepository.swift */; };
 		96BD29C83ABA3E7D114D1ED7 /* PhraseCardBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A77DBCF62FC2D377D061BB0 /* PhraseCardBuilder.swift */; };
 		99BB1AB9149798E78C771395 /* UserStateModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1584E7C6A2A09F01593FAE2 /* UserStateModels.swift */; };
+		9AEB04FE3BE52FD44C97C397 /* Deadline.swift in Sources */ = {isa = PBXBuildFile; fileRef = F044CB056BE115D93264470F /* Deadline.swift */; };
 		9B960701BC1AB9A1A3F0C14A /* HelpViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B0AFC7F592A75EE1E531DC /* HelpViews.swift */; };
 		B9CD04004819FE4B034D28F0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B166BE99281E2FE82DB1DAD9 /* Localizable.xcstrings */; };
 		CFAF85D36DF4E1F416644016 /* ContentModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C54DDED74623C2CB27BF5A1 /* ContentModels.swift */; };
@@ -77,6 +78,7 @@
 		D4811D9D10DE876A80FA1AB8 /* SpeechService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechService.swift; sourceTree = "<group>"; };
 		D70ACE9AF86466F7418CC474 /* PrimoPasso.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PrimoPasso.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D8CA0CB1A6B7FAE63721AAE5 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F044CB056BE115D93264470F /* Deadline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deadline.swift; sourceTree = "<group>"; };
 		FE3294C923D1E4874EF1DA51 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -113,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				817442B26D911E3EBB1CACC9 /* ContentRepository.swift */,
+				F044CB056BE115D93264470F /* Deadline.swift */,
 				66F931B404C99A7534BF7FD9 /* JourneyEngine.swift */,
 				87E57D5522209734D6186787 /* OnDeviceWorryClassifier.swift */,
 				4A77DBCF62FC2D377D061BB0 /* PhraseCardBuilder.swift */,
@@ -305,6 +308,7 @@
 				CFAF85D36DF4E1F416644016 /* ContentModels.swift in Sources */,
 				910CAD2A7217819C5D721168 /* ContentRepository.swift in Sources */,
 				082FC3F95B49FBC7C626F71D /* CounterScene.swift in Sources */,
+				9AEB04FE3BE52FD44C97C397 /* Deadline.swift in Sources */,
 				F0ACBFB526468EEB48A6BD47 /* DemoSession.swift in Sources */,
 				F44A5D2DB2831568CEDACB47 /* DesignTokens.swift in Sources */,
 				9B960701BC1AB9A1A3F0C14A /* HelpViews.swift in Sources */,

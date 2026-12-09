@@ -40,6 +40,7 @@ struct TodayView: View {
     @State private var editingProfile = false
     @State private var recordingVisit = false
     @State private var addingAppointment = false
+    @State private var showingCard = TodayView.debugShowsCard
 
     var body: some View {
         NavigationStack {
@@ -53,9 +54,30 @@ struct TodayView: View {
                             Text("Your next step".uppercased())
                                 .font(.caption).bold().tracking(0.8)
                                 .foregroundStyle(Color.sage)
-                            NextActionSummary(plan: plan)
+                            NextActionSummary(plan: plan, showsParallel: false)
                             actionLink(plan.primary)
                                 .buttonStyle(PrimaryButtonStyle(tint: .sage))
+                            if case .task(let id) = plan.primary.kind {
+                                NavigationLink { TaskSupportView(taskID: id) } label: {
+                                    Label("Who can help with this", systemImage: "person.2")
+                                        .frame(minHeight: 44, alignment: .leading)
+                                }
+                                .font(.subheadline).bold()
+                                Text("Booking or emailing an office needs the internet. The preparation steps work offline.")
+                                    .font(.footnote).foregroundStyle(Color.inkSecondary)
+                            }
+                            if !plan.parallel.isEmpty {
+                                Text("At the same time").font(.subheadline).bold().foregroundStyle(Color.sage)
+                                ForEach(plan.parallel, id: \.title) { a in
+                                    if case .task(let id) = a.kind, let task = model.content?.task(id) {
+                                        NavigationLink { TaskDetailView(task: task) } label: {
+                                            Label(a.title, systemImage: "arrow.triangle.branch")
+                                                .frame(minHeight: 44, alignment: .leading)
+                                        }
+                                        .font(.subheadline)
+                                    }
+                                }
+                            }
                         }
                         .padding(Theme.Spacing.page)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,25 +96,47 @@ struct TodayView: View {
                     }
                     NotebookCard {
                         Text("Before your visit").font(.headline)
-                        NavigationLink { MyCardView() } label: {
-                            Label("My situation card", systemImage: "text.bubble")
+                        if hasCard {
+                            // The fastest path at a counter: one tap to the staff-facing card.
+                            Button { showingCard = true } label: {
+                                Label("Show my card", systemImage: "rectangle.expand.vertical")
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
+                            NavigationLink { MyCardView() } label: {
+                                Label("Edit my situation card", systemImage: "text.bubble").frame(minHeight: 44, alignment: .leading)
+                            }
+                        } else {
+                            NavigationLink { MyCardView() } label: {
+                                Label("Prepare my situation card", systemImage: "text.bubble").frame(minHeight: 44, alignment: .leading)
+                            }
+                            Text("Confirm what is true, and the card writes the sentences for you.")
+                                .font(.subheadline).foregroundStyle(Color.inkSecondary)
                         }
                         NavigationLink { PersonalRehearsalView() } label: {
-                            Label("Rehearse the counter moment", systemImage: "theatermasks")
+                            Label("Rehearse the counter moment", systemImage: "theatermasks").frame(minHeight: 44, alignment: .leading)
                         }
                     }
                     .font(.body).bold()
+                    .fullScreenCover(isPresented: $showingCard) {
+                        if let pack = model.content?.pack {
+                            LargeCardView(card: PhraseCardBuilder.build(facts: model.personal.facts, library: pack.phrases))
+                        }
+                    }
                     appointments
                     NotebookCard {
                         Text("After your visit").font(.headline)
                         Button { recordingVisit = true } label: {
-                            Label("What did they ask you to do next?", systemImage: "square.and.pencil")
+                            Label("After my visit: what did they ask?", systemImage: "square.and.pencil")
+                                .frame(minHeight: 44, alignment: .leading)
                         }
                         .font(.body).bold()
-                        if model.personal.instructions.contains(where: { !$0.resolved }) {
+                        .disabled(!model.canWrite)
+                        if !model.personal.instructions.isEmpty {
+                            let open = model.personal.instructions.filter { !$0.resolved }.count
                             NavigationLink { InstructionsView() } label: {
-                                Label("Staff instructions you recorded (\(model.personal.instructions.filter { !$0.resolved }.count))",
+                                Label(open > 0 ? "What staff asked you to do (\(open) to do)" : "What staff asked you to do",
                                       systemImage: "list.bullet.clipboard")
+                                    .frame(minHeight: 44, alignment: .leading)
                             }
                         }
                     }
@@ -133,13 +177,27 @@ struct TodayView: View {
             NavigationLink("See who can help") { TaskSupportView(taskID: id) }.font(.headline)
         case .appointment(let id):
             NavigationLink("Open appointment") { AppointmentDetailView(appointmentID: id) }.font(.headline)
-        case .instruction:
-            NavigationLink("Open staff instructions") { InstructionsView() }.font(.headline)
+        case .instruction(let id):
+            NavigationLink("Open this step") { InstructionDetailView(instructionID: id) }.font(.headline)
         case .completeProfile:
             Button("Answer a few questions") { editingProfile = true }.font(.headline)
         case .scope, .allClear:
             EmptyView()
         }
+    }
+
+    private static var debugShowsCard: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-showCard")
+        #else
+        false
+        #endif
+    }
+
+    /// Whether the card says anything the student confirmed. An empty card is never shown to staff.
+    private var hasCard: Bool {
+        guard let pack = model.content?.pack else { return false }
+        return PhraseCardBuilder.build(facts: model.personal.facts, library: pack.phrases).assertionCount > 0
     }
 
     private var appointments: some View {
@@ -214,9 +272,14 @@ struct MyCardView: View {
                     FactsEditor(facts: $draft, library: pack.phrases)
                     let card = PhraseCardBuilder.build(facts: model.personal.facts, library: pack.phrases)
                     SituationCardView(card: card)
-                    Button { presenting = true } label: { Label("Show large to staff", systemImage: "rectangle.expand.vertical") }
+                    Button { presenting = true } label: { Label("Show my card", systemImage: "rectangle.expand.vertical") }
                         .buttonStyle(PrimaryButtonStyle())
+                        .disabled(card.assertionCount == 0)
                         .fullScreenCover(isPresented: $presenting) { LargeCardView(card: card) }
+                    if card.assertionCount == 0 {
+                        Text("Confirm at least one fact above first. An empty card is not shown to staff.")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    }
                 }
             }
             .foregroundStyle(Color.ink)

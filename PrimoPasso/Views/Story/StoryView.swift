@@ -205,10 +205,9 @@ private struct EncounterChapter: View {
 // MARK: - 2. Find the explanation (~35 s)
 
 private struct ExplainChapter: View {
-    @Bindable var session: DemoSession
+    let session: DemoSession
     @State private var changingTaxCode = false
     @State private var changingPermit = false
-    @State private var moreDetails = false
     @State private var fullCard = false
 
     var body: some View {
@@ -243,13 +242,6 @@ private struct ExplainChapter: View {
             }
 
             CardPreview(session: session) { fullCard = true }
-
-            Button { moreDetails = true } label: {
-                Label("More details: documents and other facts", systemImage: "slider.horizontal.3")
-                    .multilineTextAlignment(.leading)
-                    .frame(minHeight: 44, alignment: .leading)
-            }
-            .font(.subheadline).bold()
         }
         // Announce only what changed, not the whole card.
         .onChange(of: session.lastChange) { _, change in
@@ -266,23 +258,6 @@ private struct ExplainChapter: View {
                 .navigationTitle("\(session.name)'s situation card")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { fullCard = false } } }
-            }
-        }
-        .sheet(isPresented: $moreDetails) {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-                        FactsEditor(facts: $session.facts, library: session.content.phrases, studentName: session.name)
-                    }
-                    .foregroundStyle(Color.ink)
-                    .padding(Theme.Spacing.page)
-                }
-                .background(Color.paper.ignoresSafeArea())
-                .navigationTitle("More details")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { moreDetails = false } }
-                }
             }
         }
     }

@@ -9,8 +9,8 @@ enum EditorialStatus: String, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .reviewedByAuthor: "Reviewed"
-        case .checkedByAssistant: "Checked by AI assistant, awaiting human review"
+        case .reviewedByAuthor: "Checked by a person"
+        case .checkedByAssistant: "Compared by an AI assistant; not yet checked by a person"
         case .needsReview: "Needs review"
         }
     }
@@ -23,10 +23,19 @@ struct SourceRecord: Codable, Identifiable, Hashable, Sendable {
     let url: URL
     /// Geographic / institutional scope, e.g. "Italy — national" or "Politecnico di Torino students".
     let scope: String
-    /// ISO date (yyyy-MM-dd) the source was last read for this content.
+    /// ISO date (yyyy-MM-dd) the source was last read for this content. A reading date, not a verification date.
     let researchDate: String
     let editorialStatus: EditorialStatus
     let note: String?
+    /// ISO date a person checked the app's claims against this page. Only set after that really happened;
+    /// never refreshed by a build. Required when `editorialStatus` is `reviewedByAuthor`.
+    let humanCheckedOn: String?
+
+    /// What the app says about how far to trust this source's summary.
+    var checkLine: String {
+        if editorialStatus == .reviewedByAuthor, let d = humanCheckedOn { return "Checked by a person on \(d)" }
+        return "Read \(researchDate) · \(editorialStatus.label)"
+    }
 }
 
 struct ChecklistItem: Codable, Identifiable, Hashable, Sendable {

@@ -160,9 +160,9 @@ struct StaffInstruction: Codable, Identifiable, Equatable, Sendable {
         var label: String {
             switch self {
             case .bringDocument: "Bring a document"
-            case .attendAppointment: "Attend another appointment"
-            case .askUniversityDesk: "Ask the university desk"
-            case .note: "Record a note"
+            case .attendAppointment: "Come back for an appointment"
+            case .askUniversityDesk: "Ask a person or office"
+            case .note: "Not sure, or something else: save a note"
             }
         }
         var symbol: String {
@@ -180,7 +180,14 @@ struct StaffInstruction: Codable, Identifiable, Equatable, Sendable {
     var taskID: String?
     var documentID: String?
     var recordedOn: CalendarDay
+    /// Done means the student acted on it. It never marks an official step complete.
     var resolved: Bool
+    /// "Come back for an appointment": the appointment the student recorded from their paperwork.
+    var followUpAppointmentID: UUID? = nil
+    /// "Bring a document": the upcoming visit it is for, chosen by the student (optional).
+    var forAppointmentID: UUID? = nil
+    /// "Bring a document": when the student wants it ready (optional, their choice, never computed).
+    var prepareBy: CalendarDay? = nil
 }
 
 /// The whole persisted personal state. Versioned for non-destructive migration.

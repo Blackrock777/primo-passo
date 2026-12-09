@@ -4,6 +4,8 @@ struct AppointmentEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let existing: Appointment?
+    /// Called once the appointment is saved (whatever happened to its reminders).
+    var onSaved: ((UUID) -> Void)? = nil
 
     @State private var title = ""
     @State private var place = ""
@@ -61,6 +63,7 @@ struct AppointmentEditor: View {
                         saving = true
                         Task {
                             if let result = await model.saveAppointment(draft) {
+                                onSaved?(draft.id)
                                 outcome = result
                                 if case .scheduled = result { dismiss() }
                                 if result == .noneRequested { dismiss() }
@@ -106,6 +109,7 @@ struct AppointmentEditor: View {
         case .sampleNotScheduled: "Sample appointment — no reminders scheduled."
         case .failed(let why): "Saved, but reminders could not be scheduled (\(why)). They still show in the app."
         case .superseded: "Saved. A newer change replaced these reminders."
+        case .delayed: "Saved. The system has not confirmed the reminders yet; they will be set when it responds. They show in the app either way."
         }
     }
 }
@@ -135,6 +139,20 @@ struct AppointmentDetailView: View {
                             if let when = RomeTime.reminderDate(for: a, offset: r) {
                                 Label("\(r.label): \(RomeTime.format(when))", systemImage: "bell")
                             }
+                        }
+                    }
+                    let toBring = model.personal.instructions.filter {
+                        !$0.resolved && $0.kind == .bringDocument && $0.forAppointmentID == a.id
+                    }
+                    if !toBring.isEmpty, let engine = model.engine {
+                        NotebookCard {
+                            Text("Staff asked you to bring").font(.headline)
+                            ForEach(toBring) { i in
+                                NavigationLink { InstructionDetailView(instructionID: i.id) } label: {
+                                    Label(engine.thing(for: i), systemImage: "doc.badge.plus").frame(minHeight: 44, alignment: .leading)
+                                }
+                            }
+                            Text("Recorded by you after a visit.").font(.footnote).foregroundStyle(Color.inkSecondary)
                         }
                     }
                     if let id = a.taskID, let task = model.content?.task(id) {
@@ -174,13 +192,17 @@ struct AppointmentDetailView: View {
 
 // MARK: - After the visit
 
+/// Record what staff asked, see the next step it becomes, save it. Today then shows that step.
 struct AfterVisitView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var kind: StaffInstruction.Kind?
     @State private var detail = ""
     @State private var documentID: String?
-    @State private var addAppointment = false
+    @State private var hasReadyBy = false
+    @State private var readyBy = Date()
+    @State private var forAppointmentID: UUID?
+    @State private var recordAppointmentFor: PendingFollowUp?
 
     var body: some View {
         NavigationStack {
@@ -189,18 +211,20 @@ struct AfterVisitView: View {
                     ForEach(StaffInstruction.Kind.allCases, id: \.self) { k in
                         Button { kind = k } label: {
                             HStack {
-                                Label(k.label, systemImage: k.symbol)
+                                Label(k.label, systemImage: k.symbol).multilineTextAlignment(.leading)
                                 Spacer()
-                                if kind == k { Image(systemName: "checkmark").accessibilityLabel("Selected") }
+                                if kind == k { Image(systemName: "checkmark").accessibilityHidden(true) }
                             }
+                            .frame(minHeight: 44)
                         }
                         .foregroundStyle(Color.ink)
+                        .accessibilityAddTraits(kind == k ? .isSelected : [])
                     }
                 } header: { Text("What did they ask you to do next?") } footer: {
-                    Text("This records what staff told you. It is kept separate from the app's sourced guidance — their instruction for your case comes first.")
+                    Text("This records what staff told you. It is kept separate from the app's sourced guidance; their instruction for your case comes first.")
                 }
                 if let kind {
-                    Section("Details") {
+                    Section("What was said") {
                         if kind == .bringDocument, let docs = model.content?.pack.phrases.documents {
                             Picker("Document", selection: $documentID) {
                                 Text("Something else").tag(String?.none)
@@ -208,68 +232,220 @@ struct AfterVisitView: View {
                             }
                         }
                         TextField(placeholder(kind), text: $detail, axis: .vertical)
-                        if kind == .attendAppointment {
-                            Text("After saving, you can record the appointment date from your paperwork.").font(.footnote)
+                        if kind == .bringDocument {
+                            Toggle("Have it ready by a date", isOn: $hasReadyBy)
+                            if hasReadyBy { DatePicker("Ready by", selection: $readyBy, displayedComponents: .date) }
+                            if !upcoming.isEmpty {
+                                Picker("For a visit", selection: $forAppointmentID) {
+                                    Text("Not linked").tag(UUID?.none)
+                                    ForEach(upcoming) { Text($0.title).tag(UUID?.some($0.id)) }
+                                }
+                            }
                         }
-                        if kind == .askUniversityDesk {
-                            Text("Your question is also saved in Help, ready to ask the desk.").font(.footnote)
+                    }
+                    Section("Your next step") {
+                        if let action = preview {
+                            Label { VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                                Text(action.title).bold()
+                                Text(action.reason).font(.subheadline).foregroundStyle(Color.inkSecondary)
+                            } } icon: { Image(systemName: "arrow.right.circle.fill").foregroundStyle(Color.sage) }
+                            Text("Shown on Today until you mark it done.").font(.footnote)
+                        } else {
+                            Text("Saved as a note. It does not change your next step.").font(.subheadline)
                         }
                     }
                 }
             }
-            .navigationTitle("After the visit")
+            .navigationTitle("After my visit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.buttonStyle(.glassProminent).disabled(kind == nil || (kind == .note && detail.trimmingCharacters(in: .whitespaces).isEmpty))
+                    Button("Save") { save() }.buttonStyle(.glassProminent)
+                        .disabled(kind == nil || (kind == .note && trimmed.isEmpty) || !model.canWrite)
                 }
             }
-            .sheet(isPresented: $addAppointment, onDismiss: { dismiss() }) { AppointmentEditor(existing: nil) }
+            // Cancelling the editor keeps the instruction: Today then offers "Record the date" again.
+            .sheet(item: $recordAppointmentFor, onDismiss: { dismiss() }) { pending in
+                AppointmentEditor(existing: nil) { apptID in model.linkFollowUp(instructionID: pending.id, appointmentID: apptID) }
+            }
         }
     }
+
+    private var trimmed: String { detail.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var upcoming: [Appointment] {
+        model.personal.appointments.filter { ($0.date ?? .distantPast) > model.clock.now }
+            .sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+    }
+
+    private var draft: StaffInstruction? {
+        guard let kind else { return nil }
+        return StaffInstruction(id: UUID(), kind: kind, detail: trimmed, taskID: nil,
+                                documentID: kind == .bringDocument ? documentID : nil,
+                                recordedOn: RomeTime.calendarDay(for: model.clock.now), resolved: false,
+                                forAppointmentID: kind == .bringDocument ? forAppointmentID : nil,
+                                prepareBy: kind == .bringDocument && hasReadyBy ? RomeTime.calendarDay(for: readyBy) : nil)
+    }
+
+    private var preview: NextAction? { draft.flatMap { model.engine?.instructionAction($0) } }
 
     private func placeholder(_ k: StaffInstruction.Kind) -> String {
         switch k {
         case .bringDocument: "What exactly did they ask for?"
         case .attendAppointment: "What is the appointment for?"
-        case .askUniversityDesk: "What should you ask?"
-        case .note: "Write a note"
+        case .askUniversityDesk: "What should you ask, and whom?"
+        case .note: "Write what happened, or what you are unsure about"
         }
     }
 
     private func save() {
-        guard let kind else { return }
-        let docTitle = documentID.flatMap { model.content?.pack.document($0)?.title }
-        let text = [docTitle, detail.trimmingCharacters(in: .whitespacesAndNewlines)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — ")
-        guard model.addInstruction(kind, detail: text, documentID: documentID) else { return }
-        if kind == .askUniversityDesk, !detail.isEmpty {
-            model.saveQuestion(detail, resourceID: model.personal.profile.isPoliTO ? "polito-immigration-desk" : SavedQuestion.ownQuestion)
+        guard let d = draft, let id = model.addInstruction(d.kind, detail: d.detail, documentID: d.documentID,
+                                                        prepareBy: d.prepareBy, forAppointmentID: d.forAppointmentID)
+        else { return }
+        if d.kind == .askUniversityDesk, !d.detail.isEmpty {
+            model.saveQuestion(d.detail, resourceID: model.personal.profile.isPoliTO ? "polito-immigration-desk" : SavedQuestion.ownQuestion)
         }
-        if kind == .attendAppointment { addAppointment = true } else { dismiss() }
+        if d.kind == .attendAppointment { recordAppointmentFor = PendingFollowUp(id: id) } else { dismiss() }
     }
 }
 
+/// The instruction waiting for its appointment to be recorded (drives the editor sheet).
+private struct PendingFollowUp: Identifiable { let id: UUID }
+
+/// Every recorded instruction: open ones first, then done ones, each editable.
 struct InstructionsView: View {
     @Environment(AppModel.self) private var model
+
     var body: some View {
+        let open = model.personal.instructions.filter { !$0.resolved }
+        let done = model.personal.instructions.filter(\.resolved)
         List {
             Section {
-                ForEach(model.personal.instructions) { i in
-                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                        Label(i.kind.label, systemImage: i.kind.symbol).font(.headline)
-                        if !i.detail.isEmpty { Text(i.detail) }
-                        Text("Recorded by you on \(i.recordedOn.day)/\(i.recordedOn.month)/\(i.recordedOn.year)")
-                            .font(.caption).foregroundStyle(Color.inkSecondary)
-                        Toggle("Done", isOn: Binding(get: { i.resolved }, set: { model.setInstructionResolved(i.id, $0) }))
-                    }
-                }
-                .onDelete { idx in idx.map { model.personal.instructions[$0].id }.forEach { model.deleteInstruction($0) } }
-            } header: { Text("What staff asked you to do") } footer: {
+                ForEach(open) { row($0) }
+                    .onDelete { idx in idx.map { open[$0].id }.forEach { model.deleteInstruction($0) } }
+            } header: { Text("To do") } footer: {
                 Text("Recorded by you after a visit. Not sourced guidance from Primo Passo.")
             }
+            if !done.isEmpty {
+                Section("Done") {
+                    ForEach(done) { row($0) }
+                        .onDelete { idx in idx.map { done[$0].id }.forEach { model.deleteInstruction($0) } }
+                }
+            }
         }
-        .navigationTitle("Staff instructions")
+        .overlay { if model.personal.instructions.isEmpty { ContentUnavailableView("Nothing recorded yet", systemImage: "list.bullet.clipboard") } }
+        .navigationTitle("After my visits")
+    }
+
+    private func row(_ i: StaffInstruction) -> some View {
+        NavigationLink { InstructionDetailView(instructionID: i.id) } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Label(i.kind.label, systemImage: i.kind.symbol).font(.headline)
+                if let e = model.engine, i.kind == .bringDocument { Text(e.thing(for: i)) }
+                else if !i.detail.isEmpty { Text(i.detail) }
+                Text("Recorded on \(i.recordedOn.day)/\(i.recordedOn.month)/\(i.recordedOn.year)")
+                    .font(.caption).foregroundStyle(Color.inkSecondary)
+            }
+        }
+    }
+}
+
+/// One recorded instruction: what it asks, edit it, finish it, or record the appointment it asks for.
+struct InstructionDetailView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let instructionID: UUID
+    @State private var draft: StaffInstruction?
+    @State private var hasReadyBy = false
+    @State private var readyBy = Date()
+    @State private var recordingAppointment = false
+    @State private var confirmDelete = false
+
+    private var stored: StaffInstruction? { model.personal.instructions.first { $0.id == instructionID } }
+
+    var body: some View {
+        Form {
+            if let i = stored, let engine = model.engine {
+                Section {
+                    Label(i.kind.label, systemImage: i.kind.symbol).font(.headline)
+                    if let action = engine.instructionAction(i), !i.resolved {
+                        Text(action.title).bold()
+                        Text(action.reason).font(.subheadline).foregroundStyle(Color.inkSecondary)
+                    }
+                } footer: { Text("Recorded by you after a visit. Not sourced guidance from Primo Passo.") }
+
+                if draft != nil {
+                    Section("What was said") {
+                        if i.kind == .bringDocument, let docs = model.content?.pack.phrases.documents {
+                            Picker("Document", selection: binding(\.documentID)) {
+                                Text("Something else").tag(String?.none)
+                                ForEach(docs) { Text($0.title).tag(String?.some($0.id)) }
+                            }
+                        }
+                        TextField("Details", text: binding(\.detail), axis: .vertical)
+                        if i.kind == .bringDocument {
+                            Toggle("Have it ready by a date", isOn: $hasReadyBy)
+                            if hasReadyBy { DatePicker("Ready by", selection: $readyBy, displayedComponents: .date) }
+                        }
+                        Button("Save changes") { saveEdits() }
+                            .disabled(edited == i || !model.canWrite)
+                    }
+                }
+
+                if i.kind == .attendAppointment {
+                    Section("The appointment") {
+                        if let apptID = i.followUpAppointmentID, model.personal.appointments.contains(where: { $0.id == apptID }) {
+                            NavigationLink("Open the appointment you recorded") { AppointmentDetailView(appointmentID: apptID) }
+                        } else {
+                            Button("Record the date from your paperwork", systemImage: "calendar.badge.plus") { recordingAppointment = true }
+                                .disabled(!model.canWrite)
+                        }
+                    }
+                }
+
+                Section {
+                    Toggle("Done", isOn: Binding(get: { i.resolved }, set: { model.setInstructionResolved(i.id, $0) }))
+                        .disabled(!model.canWrite)
+                } footer: { Text("Marking this done does not mark an official step complete, and does not record that you have a document.") }
+
+                Section {
+                    Button("Delete", role: .destructive) { confirmDelete = true }.disabled(!model.canWrite)
+                }
+            } else {
+                ContentUnavailableView("Removed", systemImage: "trash")
+            }
+        }
+        .navigationTitle("After my visit")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: load)
+        .sheet(isPresented: $recordingAppointment) {
+            AppointmentEditor(existing: nil) { apptID in model.linkFollowUp(instructionID: instructionID, appointmentID: apptID) }
+        }
+        .confirmationDialog("Delete this instruction?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { if model.deleteInstruction(instructionID) { dismiss() } }
+        }
+    }
+
+    private var edited: StaffInstruction? {
+        guard var d = draft else { return nil }
+        d.prepareBy = hasReadyBy ? RomeTime.calendarDay(for: readyBy) : nil
+        d.detail = d.detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        return d
+    }
+
+    private func binding<T>(_ path: WritableKeyPath<StaffInstruction, T>) -> Binding<T> {
+        Binding(get: { draft![keyPath: path] }, set: { draft![keyPath: path] = $0 })
+    }
+
+    private func load() {
+        guard let i = stored else { return }
+        draft = i
+        if let d = i.prepareBy, let date = RomeTime.date(day: d, hour: 12, minute: 0) { hasReadyBy = true; readyBy = date }
+    }
+
+    private func saveEdits() {
+        if let e = edited, model.updateInstruction(e) { load() }
     }
 }
 
@@ -282,6 +458,8 @@ struct ProfileFormView: View {
     @State private var answers = ProgressAnswers()
     @State private var knowsArrival = false
     @State private var arrival = Date()
+    /// First setup asks only what decides the route; progress questions are optional, for later.
+    @State private var showProgress = false
 
     var body: some View {
         NavigationStack {
@@ -311,6 +489,13 @@ struct ProfileFormView: View {
                 }
                 if JourneyEngine.route(for: profile) == .supportedPilot {
                     Section {
+                        Toggle("I have already started some steps", isOn: $showProgress.animation())
+                    } footer: {
+                        Text("Optional. Leave this off if you have just arrived; you can answer later from \"Review my answers\".")
+                    }
+                }
+                if JourneyEngine.route(for: profile) == .supportedPilot && showProgress {
+                    Section {
                         optionalPicker("Official tax code already assigned", $answers.hasOfficialTaxCode, [(true, "Yes"), (false, "No")])
                         optionalPicker("Permit application", $answers.permitStage, [
                             (.notStarted, "Not started"), (.preparingKit, "Preparing the kit"),
@@ -325,6 +510,8 @@ struct ProfileFormView: View {
             }
             .navigationTitle("Your situation")
             .navigationBarTitleDisplayMode(.inline)
+            // Hiding the questions again discards unsaved answers there, so nothing hidden is saved.
+            .onChange(of: showProgress) { _, on in if !on { answers = ProgressAnswers.derive(from: model.personal) } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -339,6 +526,7 @@ struct ProfileFormView: View {
             .onAppear {
                 profile = model.personal.profile
                 answers = ProgressAnswers.derive(from: model.personal)
+                showProgress = answers != ProgressAnswers()   // returning students see what they answered
                 if let d = profile.arrivalDay, let date = RomeTime.date(day: d, hour: 12, minute: 0) {
                     knowsArrival = true; arrival = date
                 }

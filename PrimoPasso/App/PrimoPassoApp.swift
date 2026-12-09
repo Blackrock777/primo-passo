@@ -162,7 +162,7 @@ final class AppModel {
 
     func updateProfile(_ profile: StudentProfile, answers: ProgressAnswers) -> Bool {
         guard let pack = content?.pack else { return false }
-        return commit { s in
+        return commitJourney { s in
             s.profile = profile
             // Progress answers describe pilot-route tasks; they are only recorded when those tasks apply.
             if JourneyEngine.route(for: s) == .supportedPilot {
@@ -175,7 +175,36 @@ final class AppModel {
     /// Card facts go through the same transitions as task statuses, so the card and My Journey agree.
     func updateFacts(_ facts: SituationFacts) -> Bool {
         guard let pack = content?.pack else { return false }
-        return commit { try StateTransitions.setFacts(facts, in: &$0, content: pack) }
+        return commitJourney { try StateTransitions.setFacts(facts, in: &$0, content: pack) }
+    }
+
+    /// Every change that can set task statuses goes through here, so the reminder consequence is the
+    /// same whichever screen made it: an appointment for a step that is now done or not applicable
+    /// stops reminding. (Its record stays.)
+    private func commitJourney(_ change: (inout JourneyState) throws -> Void) -> Bool {
+        var cancelled: [UUID] = []
+        let ok = commit { s in
+            let before = s
+            try change(&s)
+            cancelled = Self.clearRemindersForNewlyFinishedTasks(&s, before: before)
+        }
+        if ok { cancelled.forEach(reminders.cancel) }
+        return ok
+    }
+
+    /// Only steps that became done or not applicable in this change: a reminder the student chose
+    /// later for an already-finished step is their decision and is left alone.
+    static func clearRemindersForNewlyFinishedTasks(_ s: inout JourneyState, before: JourneyState) -> [UUID] {
+        let finished: Set<TaskStatus> = [.completed, .notApplicable]
+        var cancelled: [UUID] = []
+        for i in s.appointments.indices {
+            guard let task = s.appointments[i].taskID, !s.appointments[i].reminders.isEmpty,
+                  let now = s.status(of: task), finished.contains(now),
+                  before.status(of: task).map({ !finished.contains($0) }) ?? true else { continue }
+            s.appointments[i].reminders = []
+            cancelled.append(s.appointments[i].id)
+        }
+        return cancelled
     }
 
     @discardableResult
@@ -185,18 +214,7 @@ final class AppModel {
             notice = AppNotice(title: "Reference only", message: "This step is background reading for your situation, so it cannot be tracked here.")
             return false
         }
-        var cancelled: [UUID] = []
-        let ok = commit { s in
-            try StateTransitions.setStatus(status, for: taskID, in: &s, content: pack)
-            if status == .completed || status == .notApplicable {
-                for i in s.appointments.indices where s.appointments[i].taskID == taskID && !s.appointments[i].reminders.isEmpty {
-                    s.appointments[i].reminders = []
-                    cancelled.append(s.appointments[i].id)
-                }
-            }
-        }
-        if ok { cancelled.forEach(reminders.cancel) }
-        return ok
+        return commitJourney { try StateTransitions.setStatus(status, for: taskID, in: &$0, content: pack) }
     }
 
     @discardableResult
@@ -241,11 +259,14 @@ final class AppModel {
     // MARK: After the visit, questions
 
     @discardableResult
-    func addInstruction(_ kind: StaffInstruction.Kind, detail: String, documentID: String? = nil, taskID: String? = nil) -> Bool {
+    func addInstruction(_ kind: StaffInstruction.Kind, detail: String, documentID: String? = nil, taskID: String? = nil,
+                        prepareBy: CalendarDay? = nil, forAppointmentID: UUID? = nil) -> UUID? {
         let item = StaffInstruction(id: UUID(), kind: kind, detail: detail.trimmingCharacters(in: .whitespacesAndNewlines),
-                                    taskID: taskID, documentID: documentID,
-                                    recordedOn: RomeTime.calendarDay(for: clock.now), resolved: false)
-        return commit { $0.instructions.append(item) }
+                                    taskID: taskID, documentID: kind == .bringDocument ? documentID : nil,
+                                    recordedOn: RomeTime.calendarDay(for: clock.now), resolved: false,
+                                    forAppointmentID: kind == .bringDocument ? forAppointmentID : nil,
+                                    prepareBy: kind == .bringDocument ? prepareBy : nil)
+        return commit { $0.instructions.append(item) } ? item.id : nil
     }
 
     @discardableResult
@@ -255,6 +276,32 @@ final class AppModel {
 
     @discardableResult
     func deleteInstruction(_ id: UUID) -> Bool { commit { $0.instructions.removeAll { $0.id == id } } }
+
+    /// Saves an edited instruction (detail, document, ready-by date, visit). Kind and recorded date stay.
+    @discardableResult
+    func updateInstruction(_ edited: StaffInstruction) -> Bool {
+        commit { s in
+            guard let i = s.instructions.firstIndex(where: { $0.id == edited.id }) else { return }
+            var keep = edited
+            keep.kind = s.instructions[i].kind
+            keep.recordedOn = s.instructions[i].recordedOn
+            keep.detail = edited.detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            s.instructions[i] = keep
+        }
+    }
+
+    /// "Come back for an appointment" is acted on once the student records that appointment.
+    @discardableResult
+    func linkFollowUp(instructionID: UUID, appointmentID: UUID) -> Bool {
+        guard personal.instructions.contains(where: { $0.id == instructionID }),
+              personal.appointments.contains(where: { $0.id == appointmentID }) else { return false }
+        return commit { s in
+            guard let i = s.instructions.firstIndex(where: { $0.id == instructionID }),
+                  s.appointments.contains(where: { $0.id == appointmentID }) else { return }
+            s.instructions[i].followUpAppointmentID = appointmentID
+            s.instructions[i].resolved = true
+        }
+    }
 
     @discardableResult
     func saveQuestion(_ text: String, resourceID: String) -> Bool {
@@ -283,11 +330,30 @@ final class AppModel {
     /// Screenshot helper: `-demoChapter N` opens the story at chapter N with sample answers.
     private func applyScreenshotArguments() {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-seedPersonal") { seedForScreenshots(); startJourney(); return }
         if args.contains("-openJourney") { startJourney(); return }
         guard let i = args.firstIndex(of: "-demoChapter"), i + 1 < args.count, let n = Int(args[i + 1]),
               let chapter = DemoSession.Chapter(rawValue: n) else { return }
         startStory()
         demo?.prefillForScreenshots(upTo: chapter)
+    }
+
+    /// Screenshot helper (simulator only): a fictional pilot student with a confirmed card,
+    /// one thing staff asked for, and a visit in four days. Replaces the simulator's personal data.
+    private func seedForScreenshots() {
+        let now = RomeTime.calendarDay(for: clock.now)
+        let visit = Appointment(id: UUID(), title: "Revenue Agency office", place: "", taskID: "tax-code",
+                                day: now.adding(days: 9), hour: 9, minute: 30, isSample: false, reminders: [])
+        _ = commit { s in
+            s = JourneyState()
+            s.profile = StudentProfile(city: .turin, institution: .polito, situation: .nonEUStudyVisaD,
+                                       stayLength: .moreThan90Days, arrivalDay: now.adding(days: -3))
+            s.facts = SituationFacts(newlyArrived: true, firstTaxCodeRequest: true, permitApplicationSubmitted: false)
+            s.facts.documents["passport"] = true
+            s.appointments = [visit]
+        }
+        _ = addInstruction(.bringDocument, detail: "a copy of the visa page", documentID: "visa",
+                           prepareBy: now.adding(days: 2), forAppointmentID: visit.id)
     }
     #endif
 }

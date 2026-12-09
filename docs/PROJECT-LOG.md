@@ -314,3 +314,35 @@ It also asked for a lighter step 1, cause and effect in step 2, and a usability 
 **Not committed or pushed:** the brief said so. Kapil decides when.
 
 **Pending:** a device check, a VoiceOver pass, the usability test, human source review, Kapil's approval of every authored line, and the icon question.
+
+## 15. Stage 6 (2026-12-09): the real visit loop
+
+**Input:** Codex's response to the Stage 5c handoff. Codex could not see Stage 5c, because it wasn't pushed. It asked for:
+- the source;
+- one complete loop: record what staff asked, then see it as the next step;
+- quick access to the existing staff card;
+- a lighter first setup;
+- a practical source-review process;
+- an honest answer on Italian text. Apple's rule is "All content must be in English", so it stays out.
+
+**How it was done:**
+1. Pushed Stage 5c (`8bb7e1d`); Kapil now asks for every change to be pushed.
+2. **Reminders:**
+   - added a visible "delayed" result that never breaks ordering;
+   - routed every status change through one helper, so profile answers clear reminders the same way My Journey does (only for steps that *became* done).
+3. **After the visit:** extended the existing staff instructions with optional fields (old data still loads), then added:
+   - a next-step preview;
+   - an editable detail screen;
+   - the follow-up appointment link;
+   - Today ordering by the student's own ready-by date.
+4. **Today:** "Show my card", "Who can help", parallel steps as links. The staff card is reduced to facts and two requests.
+5. **Demo and setup:** removed "More details" from the demo; progress questions are optional on first setup.
+6. **Sources:** separate person-checked dates from reading dates, and generate the review sheet from the content.
+7. **Tests:** independent rehearsal rules, fact-transition checks, and after-visit tests. 134 tests; 4 green runs, after widening one timing-sensitive test's margins.
+8. **Checks:** captured Today and staff-card screenshots, then fixed two labels they exposed ("Bring: X: Y", a bare "Open").
+
+**Next:** Codex reviews `docs/CODEX-HANDBACK-STAGE6.md`. Then Kapil:
+- answers the wording questions in STAGES;
+- does the source sheet;
+- runs the usability test;
+- tests on a real iPhone.

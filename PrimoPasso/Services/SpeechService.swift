@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 
 /// Which spoken batch is current. Pure, so the stale-callback rule is unit-tested.
-/// A batch is the list of utterances for one tap of "Let the phone say it".
+/// A batch is the list of utterances for one tap of "Read aloud in English".
 struct SpeechBatch: Equatable {
     private(set) var ids: [ObjectIdentifier] = []
     var isSpeaking: Bool { !ids.isEmpty }
@@ -16,7 +16,7 @@ struct SpeechBatch: Equatable {
     mutating func cancelled(_ id: ObjectIdentifier) { if ids.contains(id) { ids = [] } }
 }
 
-/// "Let the phone say it": reads the situation card aloud with a built-in system voice.
+/// "Read aloud in English": reads the situation card aloud with a built-in system voice.
 /// Optional and secondary to the visible text. Works offline with voices that ship with iOS;
 /// if no English voice is installed, the button is simply not shown.
 ///

@@ -123,7 +123,8 @@ struct JourneyEngine: Sendable {
         let tasks = Self.pilotOrder.compactMap(content.task)
         var primary: NextAction?
 
-        // 1. An upcoming recorded appointment in the next 7 days becomes primary.
+        // 1. An upcoming recorded appointment in the next 7 days becomes primary,
+        //    with anything staff asked the student to bring to it.
         let window: TimeInterval = 7 * 24 * 3600
         var dated: [(Appointment, Date)] = []
         for a in state.appointments {
@@ -131,15 +132,19 @@ struct JourneyEngine: Sendable {
         }
         dated.sort { (lhs: (Appointment, Date), rhs: (Appointment, Date)) in lhs.1 < rhs.1 }
         if let (appt, date) = dated.first {
+            let bring = state.instructions
+                .filter { !$0.resolved && $0.kind == .bringDocument && $0.forAppointmentID == appt.id }
+                .map { thing(for: $0) }
+            let prep = bring.isEmpty ? " Check what to bring the day before."
+                : " Staff asked you to bring: \(bring.joined(separator: "; "))."
             primary = NextAction(kind: .appointment(appt.id), title: "Prepare for: \(appt.title)",
-                                 reason: "You recorded this for \(RomeTime.format(date)) (Italy time). Check what to bring the day before.")
+                                 reason: "You recorded this for \(RomeTime.format(date)) (Italy time).\(prep)")
         }
 
-        // 2. Something staff asked for comes next — their instruction for this case beats generic guidance.
-        if primary == nil, let instruction = state.instructions.first(where: { !$0.resolved && $0.kind != .note }) {
-            primary = NextAction(kind: .instruction(instruction.id),
-                                 title: "Staff asked: \(instruction.kind.label.lowercased())",
-                                 reason: instruction.detail.isEmpty ? "You recorded this after a visit." : "You recorded: \"\(instruction.detail)\"")
+        // 2. Something staff asked for comes next: their instruction for this case beats generic guidance.
+        //    Earliest "ready by" first, then oldest first. Notes are a record, not an action.
+        if primary == nil, let instruction = Self.openInstructions(state).first {
+            primary = instructionAction(instruction)
         }
 
         // 3. Anything marked "needs help" turns into a help action, not a dead end.
@@ -163,6 +168,55 @@ struct JourneyEngine: Sendable {
                                   reason: "Nothing is waiting on you right now. Keep receipts and appointment letters in one place.")
         return NextActionPlan(primary: primary ?? fallback, parallel: Array(parallel),
                               timingNote: timingNote(state: state, clock: clock))
+    }
+
+    /// Instructions that still ask the student to do something, in the order Today shows them.
+    static func openInstructions(_ state: JourneyState) -> [StaffInstruction] {
+        state.instructions
+            .filter { !$0.resolved && $0.kind != .note && !($0.kind == .attendAppointment && $0.followUpAppointmentID != nil) }
+            .enumerated()
+            .sorted { a, b in
+                switch (a.element.prepareBy, b.element.prepareBy) {
+                case let (x?, y?) where x != y: return x < y
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return a.offset < b.offset
+                }
+            }
+            .map(\.element)
+    }
+
+    /// The student's own words, plus the shared document name if they picked one.
+    func thing(for i: StaffInstruction) -> String {
+        let doc = i.documentID.flatMap { content.document($0)?.title }
+        switch (doc, i.detail.isEmpty ? nil : i.detail) {
+        case let (d?, detail?): return "\(d) (\(detail))"
+        case let (d?, nil): return d
+        case let (nil, detail?): return detail
+        case (nil, nil): return "the document staff asked for"
+        }
+    }
+
+    /// What Today shows for a recorded instruction. Built only from what the student recorded:
+    /// no date is inferred and nothing is treated as submitted, issued or in hand.
+    func instructionAction(_ i: StaffInstruction) -> NextAction? {
+        let recorded = "You recorded this after a visit on \(i.recordedOn.day)/\(i.recordedOn.month)/\(i.recordedOn.year)."
+        switch i.kind {
+        case .bringDocument:
+            let ready = i.prepareBy.map { " You chose to have it ready by \($0.day)/\($0.month)/\($0.year)." } ?? ""
+            return NextAction(kind: .instruction(i.id), title: "Bring: \(thing(for: i))", reason: recorded + ready)
+        case .attendAppointment:
+            guard i.followUpAppointmentID == nil else { return nil }
+            let what = i.detail.isEmpty ? "" : " for: \(i.detail)"
+            return NextAction(kind: .instruction(i.id), title: "Record the date of your next appointment",
+                              reason: "Staff asked you to come back\(what). Copy the exact date and time from your paperwork; the app does not guess it.")
+        case .askUniversityDesk:
+            return NextAction(kind: .instruction(i.id),
+                              title: i.detail.isEmpty ? "Ask a person or office what to do next" : "Ask: \(i.detail)",
+                              reason: recorded + " Your question is also saved in Help.")
+        case .note:
+            return nil
+        }
     }
 
     static func reason(for taskID: String) -> String {

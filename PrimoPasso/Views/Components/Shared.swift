@@ -43,35 +43,46 @@ struct SituationCardView: View {
     }
 }
 
+/// The staff-facing side: only the confirmed facts and the two requests, large, with Close.
+/// Sources, editing and explanations stay on the student's side. No names or document numbers.
 struct LargeCardView: View {
     let card: PhraseCard
     @Environment(\.dismiss) private var dismiss
     @State private var speech = SpeechService()
 
     var body: some View {
+        let facts = card.sentences.filter { $0.topic != .closing }
+        let requests = card.sentences.filter { $0.topic == .closing }.map(\.text) + [card.followUp]
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.large) {
-                    ForEach(card.sentences) { Text($0.text).font(.system(.largeTitle, weight: .semibold)) }
-                    Text(card.followUp).font(.system(.title, weight: .bold)).foregroundStyle(Color.sage)
+                    Text("My situation").font(.title2).bold().foregroundStyle(Color.inkSecondary)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(facts) { Text($0.text).font(.system(.largeTitle, weight: .semibold)) }
+                    VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
+                        ForEach(requests, id: \.self) { Text($0).font(.system(.title, weight: .bold)) }
+                    }
+                    .foregroundStyle(Color.sage)
+                    .padding(.top, Theme.Spacing.small)
                     if speech.isAvailable {
+                        Divider()
+                        // Off until asked for. The words on screen stay the same.
                         Button {
-                            speech.toggle(card.sentences.map(\.text) + [card.followUp])
+                            speech.toggle(facts.map(\.text) + requests)
                         } label: {
-                            Label(speech.isSpeaking ? "Stop" : "Let the phone say it",
+                            Label(speech.isSpeaking ? "Stop" : "Read aloud in English",
                                   systemImage: speech.isSpeaking ? "stop.circle" : "speaker.wave.2")
                         }
                         .buttonStyle(SecondaryButtonStyle())
-                        .accessibilityHint("Reads your card aloud in English with a built-in voice")
+                        .accessibilityHint("Reads this card aloud in English with a built-in voice")
                         if let failure = speech.failure {
                             Label(failure, systemImage: "speaker.slash").font(.footnote).foregroundStyle(Color.terracotta)
                         }
-                        Text("For when the words will not come. The text above stays on screen.")
-                            .font(.footnote).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 .foregroundStyle(Color.ink)
                 .padding(Theme.Spacing.large)
+                .frame(maxWidth: Theme.readableWidth, alignment: .leading).frame(maxWidth: .infinity)
             }
             .background(Color.paper.ignoresSafeArea())
             .toolbar {
@@ -466,7 +477,7 @@ struct SourceRow: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
             Text(source.title).font(.subheadline).bold()
             Text("\(source.issuer) · \(source.scope)").font(.caption)
-            Text("Read \(source.researchDate) · \(source.editorialStatus.label)")
+            Text(source.checkLine)
                 .font(.caption).foregroundStyle(Color.inkSecondary)
             Text(source.url.absoluteString).font(.caption).foregroundStyle(Color.inkSecondary).textSelection(.enabled)
             if let n = source.note { Text(n).font(.caption).foregroundStyle(Color.inkSecondary) }
@@ -477,6 +488,8 @@ struct SourceRow: View {
 
 struct NextActionSummary: View {
     let plan: NextActionPlan
+    /// Today shows parallel actions itself, as links.
+    var showsParallel = true
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
@@ -484,7 +497,7 @@ struct NextActionSummary: View {
                 .labelStyle(typeSize.isAccessibilitySize ? AnyLabelStyle(.titleOnly) : AnyLabelStyle(.titleAndIcon))
                 .font(.title3).bold().foregroundStyle(Color.ink)
             Text(plan.primary.reason)
-            if !plan.parallel.isEmpty {
+            if showsParallel && !plan.parallel.isEmpty {
                 Text("At the same time").font(.subheadline).bold().foregroundStyle(Color.sage)
                 ForEach(plan.parallel, id: \.title) { a in
                     Label(a.title, systemImage: "arrow.triangle.branch").font(.subheadline)
