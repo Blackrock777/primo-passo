@@ -79,15 +79,22 @@ struct ContentRepository: Sendable {
         problems += RehearsalEngine.problems(in: p.rehearsal)
         check(JourneyEngine.pilotOrder, in: taskIDs, "pilot order", "task")
         check(p.story.momentTermIDs, in: glossaryIDs, "story moment", "glossary")
-        if p.story.momentParagraphs.count < 3 { problems.append("story needs opening and closing paragraphs from the creator") }
+        if p.story.creatorOpeningParagraphs.isEmpty || p.story.creatorClosingParagraphs.isEmpty {
+            problems.append("story needs the creator's opening and closing paragraphs")
+        }
         for branch in DemoBranch.allCases {
             guard let move = p.story.nextMoves[branch.rawValue] else { problems.append("story missing next move \(branch.rawValue)"); continue }
             check(move.taskID.map { [$0] } ?? [], in: taskIDs, "next move \(branch.rawValue)", "task")
             check(move.sourceIDs, in: sourceIDs, "next move \(branch.rawValue)", "source")
             if move.sourceIDs.isEmpty { problems.append("next move \(branch.rawValue) has no source") }
         }
-        for n in p.rehearsal.nodes where !n.ends && !n.choices.contains(where: { $0.patch?.isEmpty ?? true }) {
+        for n in p.rehearsal.nodes where !n.ends
+            && RehearsalEngine.honestChoices(n, facts: SituationFacts(), scene: p.rehearsal).isEmpty {
             problems.append("rehearsal \(n.id) has no answer for a student who is unsure")
+        }
+        for n in p.rehearsal.nodes {
+            check(n.choices.compactMap { $0.requires?.documentID } + [n.claims?.documentID].compactMap { $0 },
+                  in: documentIDs, "rehearsal \(n.id)", "document")
         }
         for reason in ScopeReason.allCases where !p.scopeMessages.contains(where: { $0.reason == reason }) {
             problems.append("missing scope message \(reason.rawValue)")

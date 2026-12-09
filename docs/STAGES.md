@@ -145,3 +145,48 @@ Removed from the demo (still in the personal journey): the checklist tour, the s
 - **Usability test with people**: plan in `docs/USABILITY-TEST.md`, not yet run.
 - **Device and accessibility checks**: VoiceOver, Reduce Motion, Reduce Transparency, landscape, narrow iPad windows, sheets with the keyboard visible, read-aloud with the silent switch, any real device.
 - **Apple's 2027 rules**: the final check of the published rules (App Playground vs Xcode project) is still open.
+
+## Stage 5c (2026-12-09): finish the trust fixes, lighter story steps
+Built from Codex's review of Stage 5b. **Not committed or pushed** (per the brief).
+
+### Corrections to Stage 5b
+- "All 12 fixed" was too strong. Codex reproduced remaining problems in fixes 3, 4, 5, 7 and 10–12.
+- The rehearsal was not "honest by construction": a choice with no fact patch was always offered.
+- The creator paragraphs are an authored paraphrase of Kapil's account, not his verbatim words. Kapil approves them.
+
+### Correctness (each with a regression test)
+| Area | Change | Tests |
+|---|---|---|
+| Reminders | All scheduling, cancelling and reconciling run one at a time in order (`ReminderService.enqueue`). A sync re-checks it is current before each add. A failed add removes what it added (`.failed`). `reconcile(current:)` reads appointments when it runs, not when it was called | `deleteDuringFirstAddLeavesNoOrphan`, `newerEditSurvivesAnOlderSuspendedAdd`, `reconcileNeverRemovesAnAppointmentSavedDuringIt`, `partialSchedulingIsUndoneAndReportedAsFailed`, `olderEditCannotOverwriteNewerReminders` (rewritten) |
+| Worry router | Owns its lookup (`start`, `cancel`, cancelled when the Help tab disappears). At most one model call in flight (`InFlightCounter`). While a call that timed out is still running, new questions use keywords | `timeoutReturnsAnImmediateResult`, `cancellationBeforeTheGateIsInstalledStillThrows`, `competingResultAndTimeoutResumeExactlyOnce` (×200), `aStuckModelCallIsNotRepeatedForLaterQuestions`, `leavingTheScreenCancelsTheOwnedLookup` |
+| Read-aloud | Explicit session lifecycle: activates on tap; if that fails, nothing is spoken and an error is shown; deactivates with `notifyOthersOnDeactivation` on stop or finish; stops on an interruption. Safety argument for `nonisolated(unsafe)` written down | Existing `SpeechBatch` tests cover **bookkeeping only**. Audio behaviour is untested; it needs a device |
+| Withdrawn facts | "Not sure" after "submitted" clears `permit-submit` and fingerprinting status to unanswered. "Not sure" after "not applied" clears a not-started/preparing status | `withdrawingAConfirmationClearsTheStatusItImplied` |
+| Issued permit | `JourneyEngine.route(for: JourneyState)`: a confirmed issued permit → out of scope (existing permit), used by `AppModel.route`, `plan` and `setFacts`. Progress is kept, read-only. On return to the supported route, progress is aligned with the card | `anIssuedPermitEndsFirstApplicationGuidanceButKeepsHistory`, `returningToTheSupportedRouteRecordsWhatTheCardConfirms` |
+| Rehearsal honesty | `RehearsalChoice.requires` (what the label states) and `RehearsalNode.claims` (what the student line states). A choice is offered only if its patch, its requirement and its next line's claim are all confirmed. The validator requires honest choices with nothing confirmed | `receiptKnownTrueFalseAndUnknownThroughTheUncertaintyBranch`, `everyFactCombinationHasHonestPathsToAnEnd` (all 27 permit-fact combinations) |
+| v1 documents | Only same-meaning items migrate: `tc-visa`→visa, `ps-originals`→passport, `qf-receipt`→permit-receipt. Ambiguous items stay in the checklist; conflicting answers stay unknown | `v1DocumentAnswersMigrateOnlyWhereTheMeaningIsTheSame` |
+| Demo branch | "Has a tax code" needs the explicit "already has an assigned code" answer. "No" in More details is not enough | `notAFirstRequestIsNotTheSameAsHavingACode`, `branchFollowsConfirmedFacts` |
+| Wording | Support questions no longer assume a first request. Next moves are split into `sourcedNote` + `sourceIDs` and a labelled "Primo Passo suggests" `suggestion`. The receipt answer is explicit. Sam's scope (fictional, type D, PoliTO) is in step 2 | `savedQuestionsDoNotAssumeAFirstRequest` (×4), `storyFieldsAreExplicitAndSourcedSeparately` |
+| Today | "Past appointments (n)" link to a history list, so past visits stay editable | none (UI) |
+
+### UX
+- **Step 1:** short label "Illustrative scene inspired by my experience." with "About this scene" for the full note. Explicit `creatorOpeningParagraphs` / `creatorClosingParagraphs`; Settings shows both. Smaller illustration. The English meaning is in the bubble. One glossary link replaces the vocabulary list. The Sam card is removed.
+- **Step 2:** one active question; answered ones collapse to a one-line summary with "Change". A compact live "What Sam can say now" card under the questions marks added (+) and removed (struck-through) sentences; "Not sure" says it adds nothing. "See the full card" opens a sheet. VoiceOver announces only the change.
+- **Step 3:** until the exchange ends, the footer shows a secondary "Skip to the next move" instead of the primary button.
+- DEBUG `-scrollToBottom` launch argument for below-the-fold screenshots.
+
+### Validation actually performed
+- `xcodebuild test`: **115 tests in 17 suites pass**, 4 consecutive runs (iPhone 17 simulator, iOS 27.2 SDK). Clean build: zero warnings. Liquid-glass linter: 0/0/0.
+- Screenshots checked by eye, in `docs/screenshots/stage5c/`:
+  - steps 1–5, top and bottom of each, iPhone 17 light;
+  - the not-sure branch in step 2;
+  - the issued branch in step 4;
+  - AX5 for step 2, top and bottom, and for step 3;
+  - iPad Pro 13" dark, steps 1 and 2.
+
+### Still pending (not done, not claimed)
+- Real-device test: read-aloud with the silent switch, interruptions, ducking with VoiceOver; notifications; the on-device model.
+- A VoiceOver pass and the usability test (revised plan in `docs/USABILITY-TEST.md`).
+- Human source review of every `sourcedNote`.
+- Kapil approves or rewrites the creator paragraphs, the scene label and all authored lines.
+- Icon legibility at 29 pt: ask Kapil.
+- **Packaging:** Codex checked Apple's 2027 rules. An Xcode app project is accepted, so no `.swiftpm` is needed. The ZIP (≤ 500 MB) must include the generated `PrimoPasso.xcodeproj`, not only `project.yml`.

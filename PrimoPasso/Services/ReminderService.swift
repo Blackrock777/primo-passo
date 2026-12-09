@@ -36,9 +36,12 @@ final class ReminderService {
 
     let scheduler: NotificationScheduler
     let clock: AppClock
-    /// Bumped by every sync and cancel of an appointment. An operation that suspended and was
-    /// overtaken by a newer edit or a delete must not schedule anything afterwards.
+    /// Bumped by every sync and cancel of an appointment, at call time. A queued or running
+    /// operation that has been overtaken stops adding; the newer one (which runs after it) cleans up.
     private var operations: [UUID: Int] = [:]
+    /// All scheduler side effects run one at a time, in call order. `@MainActor` alone does not
+    /// serialise work across `await`, so an older sync could otherwise interleave with a newer one.
+    private var tail: Task<Void, Never>?
 
     init(scheduler: NotificationScheduler, clock: AppClock) {
         self.scheduler = scheduler; self.clock = clock
@@ -54,10 +57,29 @@ final class ReminderService {
         }
     }
 
+    /// Runs `op` after every previously queued operation has finished.
+    private func enqueue<T: Sendable>(_ op: @escaping @MainActor () async -> T) async -> T {
+        let previous = tail
+        let task = Task { @MainActor in
+            await previous?.value
+            return await op()
+        }
+        tail = Task { _ = await task.value }
+        return await task.value
+    }
+
+    /// Waits until every queued scheduling operation has finished. For tests and shutdown.
+    func idle() async { await tail?.value }
+
     /// Replaces any pending reminders for this appointment with the current choice.
     /// Permission is requested only here, i.e. only after the student chose a reminder.
     func sync(_ appt: Appointment) async -> ReminderOutcome {
         let mine = begin(appt.id)
+        return await enqueue { [self] in await performSync(appt, op: mine) }
+    }
+
+    private func performSync(_ appt: Appointment, op mine: Int) async -> ReminderOutcome {
+        guard isCurrent(mine, appt.id) else { return .superseded }   // a newer edit or delete is queued behind us
         scheduler.remove(ids: Self.identifiers(for: appt.id))
         if appt.isSample { return .sampleNotScheduled }
         if appt.reminders.isEmpty { return .noneRequested }
@@ -69,25 +91,33 @@ final class ReminderService {
             guard await scheduler.requestAuthorization() else { return .denied }
         case .authorized: break
         }
-        do {
-            for (offset, date) in planned {
-                guard isCurrent(mine, appt.id) else { return .superseded }
-                try await scheduler.add(id: Self.identifier(appt.id, offset), title: Self.title, body: Self.body, fireDate: date)
+        var added: [String] = []
+        for (offset, date) in planned {
+            // Overtaken while suspended: stop. The newer operation runs next and starts by removing
+            // every identifier of this appointment, so nothing we already added can survive it.
+            guard isCurrent(mine, appt.id) else { return .superseded }
+            let id = Self.identifier(appt.id, offset)
+            do {
+                try await scheduler.add(id: id, title: Self.title, body: Self.body, fireDate: date)
+                added.append(id)
+            } catch {
+                // Partial scheduling would be misleading: remove what this attempt added.
+                scheduler.remove(ids: added)
+                return .failed(error.localizedDescription)
             }
-            // A newer edit or a delete arrived while the last request was being added: undo our part.
-            guard isCurrent(mine, appt.id) else {
-                scheduler.remove(ids: planned.map { Self.identifier(appt.id, $0.0) })
-                return .superseded
-            }
-            return .scheduled(planned.count)
-        } catch {
-            return .failed(error.localizedDescription)
         }
+        return isCurrent(mine, appt.id) ? .scheduled(planned.count) : .superseded
     }
 
+    /// Removes this appointment's reminders, after any earlier scheduling for it has finished.
     func cancel(_ appointmentID: UUID) {
         _ = begin(appointmentID)
-        scheduler.remove(ids: Self.identifiers(for: appointmentID))
+        let previous = tail
+        let ids = Self.identifiers(for: appointmentID)
+        tail = Task { @MainActor [scheduler] in
+            await previous?.value
+            scheduler.remove(ids: ids)
+        }
     }
 
     private func begin(_ id: UUID) -> Int {
@@ -98,13 +128,18 @@ final class ReminderService {
 
     private func isCurrent(_ op: Int, _ id: UUID) -> Bool { operations[id] == op }
 
-    /// On launch: remove pending reminders for appointments that no longer exist or no longer want them.
-    func reconcile(_ appointments: [Appointment]) async {
-        let wanted = Set(appointments.filter { !$0.isSample }.flatMap { a in
-            a.reminders.map { Self.identifier(a.id, $0) }
-        })
-        let stale = await scheduler.pendingIdentifiers().filter { $0.hasPrefix(Self.prefix) && !wanted.contains($0) }
-        if !stale.isEmpty { scheduler.remove(ids: stale) }
+    /// Removes pending reminders for appointments that no longer exist or no longer want them.
+    /// `current` is read after the system answers, inside the queue, so an appointment saved
+    /// meanwhile is never treated as stale.
+    func reconcile(current: @escaping @MainActor () -> [Appointment]) async {
+        await enqueue { [self] in
+            let pending = await scheduler.pendingIdentifiers()
+            let wanted = Set(current().filter { !$0.isSample }.flatMap { a in
+                a.reminders.map { Self.identifier(a.id, $0) }
+            })
+            let stale = pending.filter { $0.hasPrefix(Self.prefix) && !wanted.contains($0) }
+            if !stale.isEmpty { scheduler.remove(ids: stale) }
+        }
     }
 }
 

@@ -48,8 +48,14 @@ enum StateTransitions {
     }
 
     /// Writes the student's card facts and keeps My Journey in step with them.
-    /// Progress is written only on the supported route, where those tasks are the student's own.
-    /// When two facts contradict, the one the student just changed wins and the other becomes unknown.
+    /// Progress is written only on the supported first-application route, where those tasks are the student's own.
+    ///
+    /// Rules:
+    /// - When two facts contradict, the one just changed wins and the other becomes unknown (never invented).
+    /// - Withdrawing a confirmation ("Not sure") makes the status it implied unanswered. The app keeps no
+    ///   separate history, so it does not keep a status that the student no longer confirms.
+    /// - A confirmed issued permit takes the student off the first-application route
+    ///   (`JourneyEngine.route(for: JourneyState)`); recorded progress stays, read-only.
     static func setFacts(_ new: SituationFacts, in state: inout JourneyState, content: ContentPack) throws {
         let old = state.facts
         var facts = new
@@ -57,21 +63,52 @@ enum StateTransitions {
             if old.permitIssued != true { facts.permitApplicationSubmitted = nil } else { facts.permitIssued = nil }
         }
         state.facts = facts
-        guard JourneyEngine.route(for: state.profile) == .supportedPilot else { return }
+        try writeThrough(from: old, in: &state, content: content)
+    }
+
+    /// Brings task progress in line with card facts that changed since `old`.
+    private static func writeThrough(from old: SituationFacts, in state: inout JourneyState, content: ContentPack) throws {
+        let facts = state.facts
+        guard JourneyEngine.route(for: state.profile) == .supportedPilot, facts.permitIssued != true else { return }
 
         if facts.permitApplicationSubmitted != old.permitApplicationSubmitted {
-            let submittedInProgress = gating("permit-submit", state).unblocksDependents
-                || [.submitted, .waiting, .completed].contains(gating("questura-fingerprinting", state))
-            if facts.permitApplicationSubmitted == true && !submittedInProgress {
-                try setStatus(.submitted, for: "permit-submit", in: &state, content: content)
-            } else if facts.permitApplicationSubmitted == false && submittedInProgress {
-                try setStatus(.notStarted, for: "permit-submit", in: &state, content: content)
+            let inProgress = submittedInProgress(state)
+            switch facts.permitApplicationSubmitted {
+            case true?:
+                if !inProgress { try setStatus(.submitted, for: "permit-submit", in: &state, content: content) }
+            case false?:
+                if inProgress { try setStatus(.notStarted, for: "permit-submit", in: &state, content: content) }
+            case nil:
+                if old.permitApplicationSubmitted == true && inProgress {
+                    state.progress["permit-submit", default: TaskProgress()].status = nil
+                    state.progress["questura-fingerprinting", default: TaskProgress()].status = nil
+                } else if old.permitApplicationSubmitted == false,
+                          [.notStarted, .preparing].contains(state.status(of: "permit-submit")) {
+                    state.progress["permit-submit", default: TaskProgress()].status = nil
+                }
             }
         }
         if facts.firstTaxCodeRequest == true && old.firstTaxCodeRequest != true && state.status(of: "tax-code") == .completed {
             // "I would like to request my first tax code" contradicts "Done": the status is unknown again.
             state.progress["tax-code", default: TaskProgress()].status = nil
         }
+    }
+
+    private static func submittedInProgress(_ state: JourneyState) -> Bool {
+        gating("permit-submit", state).unblocksDependents
+            || [.submitted, .waiting, .completed].contains(gating("questura-fingerprinting", state))
+    }
+
+    /// Facts can change while the student is on a reference route, where progress is not tracked.
+    /// On returning to the supported route, record what the card already confirms.
+    static func alignProgressWithFacts(_ state: inout JourneyState, content: ContentPack) throws {
+        var implied = SituationFacts()
+        implied.permitApplicationSubmitted = submittedInProgress(state) ? true
+            : ([.notStarted, .preparing].contains(state.status(of: "permit-submit")) ? false : nil)
+        if state.status(of: "tax-code") == .completed { implied.firstTaxCodeRequest = false }
+        if state.facts.permitApplicationSubmitted == nil { implied.permitApplicationSubmitted = nil }   // unknown never erases
+        if state.facts.firstTaxCodeRequest != true { implied.firstTaxCodeRequest = state.facts.firstTaxCodeRequest }
+        try writeThrough(from: implied, in: &state, content: content)
     }
 
     /// Repairs facts that disagree with recorded progress. Used after migrating old files,

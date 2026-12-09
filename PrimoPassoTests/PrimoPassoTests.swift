@@ -50,11 +50,18 @@ final class FakeScheduler: NotificationScheduler {
     var pending: [String: Date] = [:]
     var authorizationGate: Gate?
     var pendingGate: Gate?
+    var addGate: Gate?
+    /// Identifiers whose `add` throws, to test partial scheduling.
+    var failingIDs: Set<String> = []
 
     func authorization() async -> ReminderAuthorization { await authorizationGate?.wait(); return auth }
     func requestAuthorization() async -> Bool { requestCount += 1; auth = grant ? .authorized : .denied; return grant }
     func pendingIdentifiers() async -> [String] { await pendingGate?.wait(); return Array(pending.keys) }
-    func add(id: String, title: String, body: String, fireDate: Date) async throws { pending[id] = fireDate }
+    func add(id: String, title: String, body: String, fireDate: Date) async throws {
+        await addGate?.wait()
+        if failingIDs.contains(id) { throw Boom() }
+        pending[id] = fireDate
+    }
     func remove(ids: [String]) { ids.forEach { pending[$0] = nil } }
 }
 
@@ -538,7 +545,7 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
     @Test func everyQuestionHasAnHonestAnswerForSomeoneUnsure() throws {
         let scene = try loadContent().rehearsal
         for n in scene.nodes where !n.ends {
-            #expect(!RehearsalEngine.honestChoices(n, facts: SituationFacts()).isEmpty, "\(n.id)")
+            #expect(!RehearsalEngine.honestChoices(n, facts: SituationFacts(), scene: scene).isEmpty, "\(n.id)")
         }
     }
 
@@ -729,8 +736,10 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         _ = await model.saveAppointment(a)
         _ = await model.saveAppointment(b)
         #expect(model.deleteAppointment(a.id))
+        await model.reminders.idle()                       // cancels run in order, after earlier scheduling
         #expect(fake.pending.keys.allSatisfy { !$0.contains(a.id.uuidString) })
         #expect(model.setStatus(.completed, for: "permit-submit"))
+        await model.reminders.idle()
         #expect(fake.pending.isEmpty)
         #expect(model.personal.appointments.first?.reminders.isEmpty == true)
     }
@@ -788,18 +797,74 @@ private func makeModel(_ store: StateStore, scheduler: FakeScheduler = FakeSched
         await fake.authorizationGate?.untilWaiting(1)
         a.reminders = [.morningOf]
         let second = Task { await model.saveAppointment(a) }
-        await fake.authorizationGate?.untilWaiting(2)
+        while model.personal.appointments.first?.reminders != [.morningOf] { await Task.yield() }
         fake.authorizationGate?.open()
         #expect(await first.value == .superseded)
         #expect(await second.value == .scheduled(1))
         #expect(Array(fake.pending.keys) == [ReminderService.identifier(a.id, .morningOf)])
     }
 
+    // Codex race A: the old sync is suspended inside its first add when the appointment is deleted.
+    @Test func deleteDuringFirstAddLeavesNoOrphan() async {
+        let fake = FakeScheduler(); fake.auth = .authorized; fake.addGate = Gate()
+        let model = pilotModel(fake)
+        let a = appt()                                   // two reminders
+        let saving = Task { await model.saveAppointment(a) }
+        await fake.addGate?.untilWaiting()
+        #expect(model.deleteAppointment(a.id))
+        fake.addGate?.open()
+        #expect(await saving.value == .superseded)
+        await model.reminders.idle()
+        #expect(fake.pending.isEmpty)
+    }
+
+    // Codex race B: a newer edit must not lose its reminder to the older sync's cleanup.
+    @Test func newerEditSurvivesAnOlderSuspendedAdd() async {
+        let fake = FakeScheduler(); fake.auth = .authorized; fake.addGate = Gate()
+        let model = pilotModel(fake)
+        var a = appt(reminders: [.morningOf])
+        let first = Task { await model.saveAppointment(a) }
+        await fake.addGate?.untilWaiting()
+        a.reminders = [.morningOf, .dayBeforeEvening]
+        let second = Task { await model.saveAppointment(a) }
+        while model.personal.appointments.first?.reminders.count != 2 { await Task.yield() }
+        fake.addGate?.open()
+        _ = await first.value
+        #expect(await second.value == .scheduled(2))
+        await model.reminders.idle()
+        #expect(Set(fake.pending.keys) == Set(ReminderService.identifiers(for: a.id)))
+    }
+
+    @Test func reconcileNeverRemovesAnAppointmentSavedDuringIt() async {
+        let fake = FakeScheduler(); fake.auth = .authorized; fake.pendingGate = Gate()
+        let model = pilotModel(fake)
+        let reconciling = Task { await model.reconcileReminders() }
+        await fake.pendingGate?.untilWaiting()
+        let a = appt()
+        let saving = Task { await model.saveAppointment(a) }
+        while model.personal.appointments.isEmpty { await Task.yield() }
+        fake.pendingGate?.open()
+        await reconciling.value
+        #expect(await saving.value == .scheduled(2))
+        await model.reminders.idle()
+        #expect(Set(fake.pending.keys) == Set(ReminderService.identifiers(for: a.id)))
+    }
+
+    @Test func partialSchedulingIsUndoneAndReportedAsFailed() async {
+        let fake = FakeScheduler(); fake.auth = .authorized
+        let model = pilotModel(fake)
+        let a = appt()
+        fake.failingIDs = [ReminderService.identifier(a.id, .morningOf)]
+        guard case .failed = await model.saveAppointment(a) else { Issue.record("expected failure"); return }
+        #expect(fake.pending.isEmpty)
+        #expect(model.personal.appointments.first?.reminders.count == 2)   // still shown inside the app
+    }
+
     @Test func reconcileRemovesOrphans() async {
         let fake = FakeScheduler()
         fake.pending = ["appt-\(UUID().uuidString)-morningOf": Date(), "other-app-thing": Date()]
         let service = ReminderService(scheduler: fake, clock: clock(2027, 2, 10))
-        await service.reconcile([])
+        await service.reconcile { [] }
         #expect(Array(fake.pending.keys) == ["other-app-thing"])
     }
 }
@@ -863,8 +928,10 @@ private struct FakeClassifier: WorryClassifier {
     var delay: Duration = .zero
     /// Simulates a model call that keeps running after it is cancelled.
     var ignoresCancellation = false
+    var calls: InFlightCounter?
     func availability() async -> ClassifierAvailability { status }
     func classify(_ worry: String, topics: [HelpTopic]) async throws -> String? {
+        calls?.begin()
         if ignoresCancellation {
             let d = delay
             await Task.detached { try? await Task.sleep(for: d) }.value
@@ -960,6 +1027,57 @@ private struct Boom: Error {}
         #expect(KeywordMatcher.match("pisa community", topics: topics)?.id == "community")
     }
 
+    @Test func timeoutReturnsAnImmediateResult() async throws {
+        #expect(try await WorryRouter.withTimeout(.seconds(5)) { 42 } == 42)
+    }
+
+    @Test func cancellationBeforeTheGateIsInstalledStillThrows() async {
+        let t = Task {
+            try await WorryRouter.withTimeout(.seconds(5)) { try await Task.sleep(for: .seconds(5)); return 1 }
+        }
+        t.cancel()
+        let started = ContinuousClock.now
+        await #expect(throws: CancellationError.self) { try await t.value }
+        #expect(ContinuousClock.now - started < .seconds(1))
+    }
+
+    @Test func competingResultAndTimeoutResumeExactlyOnce() async {
+        for _ in 0..<200 {
+            do {
+                let v = try await WorryRouter.withTimeout(.zero) { 7 }
+                #expect(v == 7)
+            } catch {
+                #expect(error is WorryRouter.TimedOut)
+            }
+        }
+    }
+
+    @Test func aStuckModelCallIsNotRepeatedForLaterQuestions() async throws {
+        let topics = try loadContent().helpTopics
+        let calls = InFlightCounter()
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .milliseconds(600),
+                                                       ignoresCancellation: true, calls: calls),
+                            timeout: .milliseconds(50))
+        await r.submit("nothing relevant here", topics: topics)       // times out; the model keeps running
+        #expect(r.modelWork.count == 1)
+        await r.submit("questura fingerprint photos", topics: topics)
+        #expect(r.outcome == .matched(topicID: "fingerprinting", method: .keywords))
+        #expect(calls.count == 1)                                     // no second model call was started
+        while r.modelWork.count > 0 { try await Task.sleep(for: .milliseconds(20)) }
+        await r.submit("where do I sleep", topics: topics)
+        #expect(calls.count == 2)                                     // the model is used again once free
+    }
+
+    @Test func leavingTheScreenCancelsTheOwnedLookup() async throws {
+        let topics = try loadContent().helpTopics
+        let r = WorryRouter(classifier: FakeClassifier(answer: "housing", delay: .seconds(5)), timeout: .seconds(10))
+        r.start("where do I sleep", topics: topics)
+        while r.outcome != .working { await Task.yield() }
+        r.cancel()
+        #expect(r.outcome == .idle)
+        while r.modelWork.count > 0 { await Task.yield() }            // the cancelled model call really ends
+    }
+
     @Test func emptyInputStaysIdle() async throws {
         let r = WorryRouter(classifier: nil)
         await r.submit("   ", topics: try loadContent().helpTopics)
@@ -995,7 +1113,8 @@ private struct Boom: Error {}
         #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: false)) == .notApplied)
         #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: true)) == .submitted)
         #expect(DemoBranch.from(SituationFacts(permitApplicationSubmitted: true, permitIssued: true)) == .issued)
-        #expect(DemoBranch.from(SituationFacts(firstTaxCodeRequest: false, permitIssued: true)) == .hasTaxCode)
+        #expect(DemoBranch.from(SituationFacts(firstTaxCodeRequest: false, permitIssued: true), hasAssignedCode: true) == .hasTaxCode)
+        #expect(DemoBranch.from(SituationFacts(firstTaxCodeRequest: false, permitIssued: true)) == .issued)
     }
 
     @Test(arguments: [(DemoSession.PermitAnswer.notApplied, DemoBranch.notApplied),
@@ -1030,7 +1149,7 @@ private struct Boom: Error {}
         d.choose("submitted")                                  // not offered, so refused
         #expect(d.rehearsal.nodeID == "start")
         d.choose("unsure")
-        #expect(d.honestChoices.map(\.id) == ["unsure-none", "unsure-still"])
+        #expect(d.honestChoices.map(\.id) == ["unsure-still"])     // "none with me" is not confirmed either
     }
 
     @Test func receiptPossessionMustBeConfirmedToHandItOver() throws {
@@ -1076,5 +1195,160 @@ private struct Boom: Error {}
         batch.finished(ObjectIdentifier(new[1]))
         #expect(!batch.isSpeaking)
         withExtendedLifetime(old) {}
+    }
+}
+
+@Suite struct HonestRehearsal {
+    private let scene: RehearsalScene
+    init() throws { scene = try ContentRepository.loadBundled(bundle: Bundle(for: AppModel.self)).pack.rehearsal }
+
+    private func unsureNodeChoices(_ facts: SituationFacts) throws -> [String] {
+        RehearsalEngine.honestChoices(try #require(scene.node("unsure")), facts: facts, scene: scene).map(\.id)
+    }
+
+    @Test func receiptKnownTrueFalseAndUnknownThroughTheUncertaintyBranch() throws {
+        #expect(try unsureNodeChoices(SituationFacts(permitApplicationSubmitted: true, documents: ["permit-receipt": true]))
+                == ["unsure-receipt", "unsure-still"])
+        #expect(try unsureNodeChoices(SituationFacts(documents: ["permit-receipt": false])) == ["unsure-none", "unsure-still"])
+        #expect(try unsureNodeChoices(SituationFacts()) == ["unsure-still"])
+        // A receipt alone does not let Sam claim an application the card has not confirmed.
+        #expect(try unsureNodeChoices(SituationFacts(documents: ["permit-receipt": true])) == ["unsure-still"])
+    }
+
+    /// Every combination of permit facts: no dead ends, and no offered choice leads to a line the facts contradict.
+    @Test func everyFactCombinationHasHonestPathsToAnEnd() throws {
+        let values: [Bool?] = [true, false, nil]
+        for submitted in values { for issued in values { for receipt in values {
+            var f = SituationFacts(permitApplicationSubmitted: submitted, permitIssued: issued)
+            f.documents["permit-receipt"] = receipt
+            var frontier = [RehearsalEngine.start(scene)]
+            var ends = 0
+            while let s = frontier.popLast() {
+                let node = try #require(scene.node(s.nodeID))
+                if node.ends { ends += 1; continue }
+                let choices = RehearsalEngine.honestChoices(node, facts: f, scene: scene)
+                #expect(!choices.isEmpty, "dead end at \(node.id) for \(f)")
+                for c in choices {
+                    #expect(RehearsalEngine.isConfirmed(scene.node(c.next)?.claims, facts: f))
+                    frontier.append(try #require(RehearsalEngine.choose(c.id, state: s, scene: scene)))
+                }
+            }
+            #expect(ends > 0)
+        } } }
+    }
+}
+
+@Suite @MainActor struct Stage5cFacts {
+    @Test func withdrawingAConfirmationClearsTheStatusItImplied() throws {
+        let pack = try loadContent()
+        var s = pilotState()
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: true), in: &s, content: pack)
+        try StateTransitions.setStatus(.waiting, for: "questura-fingerprinting", in: &s, content: pack)
+        try StateTransitions.setFacts(SituationFacts(), in: &s, content: pack)            // "Not sure"
+        #expect(s.status(of: "permit-submit") == nil)
+        #expect(s.status(of: "questura-fingerprinting") == nil)
+        #expect(JourneyEngine(content: pack).plan(state: s, clock: clock(2027, 2, 10)).primary.kind != .task(taskID: "questura-fingerprinting"))
+        try StateTransitions.setFacts(SituationFacts(permitApplicationSubmitted: false), in: &s, content: pack)
+        #expect(s.status(of: "permit-submit") == nil)   // nothing was in progress, so nothing to reset
+        try StateTransitions.setStatus(.notStarted, for: "permit-submit", in: &s, content: pack)
+        try StateTransitions.setFacts(SituationFacts(), in: &s, content: pack)
+        #expect(s.status(of: "permit-submit") == nil)
+    }
+
+    @Test func anIssuedPermitEndsFirstApplicationGuidanceButKeepsHistory() throws {
+        let model = makeModel(InMemoryStateStore(pilotState()))
+        #expect(model.updateFacts(SituationFacts(permitApplicationSubmitted: false)))
+        #expect(model.personal.status(of: "permit-submit") == nil)
+        #expect(model.setStatus(.notStarted, for: "permit-submit"))
+        #expect(model.updateFacts(SituationFacts(permitApplicationSubmitted: false, permitIssued: true)))
+        #expect(model.route == .outOfScope(.existingItalianPermit))
+        #expect(model.taskAccess == .reference)
+        #expect(model.engine?.plan(state: model.personal, clock: model.clock).primary.kind == .scope(.existingItalianPermit))
+        #expect(model.personal.status(of: "permit-submit") == .notStarted)        // kept, read-only
+        #expect(!model.setStatus(.submitted, for: "permit-submit"))
+    }
+
+    @Test func returningToTheSupportedRouteRecordsWhatTheCardConfirms() throws {
+        var start = JourneyState(); start.profile.situation = .euEEASwiss
+        let model = makeModel(InMemoryStateStore(start))
+        #expect(model.updateFacts(SituationFacts(permitApplicationSubmitted: true)))
+        #expect(model.personal.progress.isEmpty)
+        #expect(model.updateProfile(pilotProfile, answers: ProgressAnswers()))
+        #expect(model.personal.status(of: "permit-submit") == .submitted)
+        #expect(model.personal.facts.permitApplicationSubmitted == true)
+    }
+
+    @Test func v1DocumentAnswersMigrateOnlyWhereTheMeaningIsTheSame() throws {
+        let v1 = #"""
+        {"schemaVersion":1,"profile":{"city":"turin","situation":"nonEUStudyVisaD","stayLength":"moreThan90Days"},
+         "progress":{
+          "questura-fingerprinting":{"status":"notStarted","checklist":{"qf-receipt":true,"qf-originals":true}},
+          "permit-submit":{"status":"notStarted","checklist":{"ps-originals":false}},
+          "permit-prepare":{"status":"notStarted","checklist":{"pk-enrolment":true}},
+          "tax-code":{"status":"notStarted","checklist":{"tc-passport":true,"tc-visa":true}}}}
+        """#
+        let s = try StateMigrator.migrate(Data(v1.utf8))
+        #expect(s.facts.documents["permit-receipt"] == true)
+        #expect(s.facts.documents["passport"] == false)            // from "Original passport", not "Passport or national ID"
+        #expect(s.facts.documents["visa"] == true)
+        #expect(s.facts.documents["enrolment-certificate"] == nil)  // "Admission and enrolment evidence" is ambiguous
+        #expect(s.facts.documents["admission-letter"] == nil)
+        #expect(s.progress["permit-prepare"]?.checklist["pk-enrolment"] == true)   // kept, recoverable
+        let pack = try loadContent()
+        let receipt = try #require(pack.task("questura-fingerprinting")?.whatToBring.first { $0.id == "qf-receipt" })
+        #expect(JourneyEngine.has(receipt, taskID: "questura-fingerprinting", in: s) == true)
+    }
+}
+
+@Suite @MainActor struct Stage5cDemo {
+    private func session() throws -> DemoSession { DemoSession(content: try loadContent(), clock: clock(2027, 2, 10)) }
+
+    @Test func notAFirstRequestIsNotTheSameAsHavingACode() throws {
+        let d = try session()
+        d.facts.firstTaxCodeRequest = false                       // "No" in More details
+        #expect(d.taxCodeAnswer == nil)
+        #expect(d.branch != .hasTaxCode)
+        d.answerTaxCode(.alreadyHasOne)
+        #expect(d.branch == .hasTaxCode)
+        d.answerTaxCode(.notSure)
+        #expect(d.branch != .hasTaxCode)
+    }
+
+    @Test(arguments: DemoSession.PermitAnswer.allCases)
+    func savedQuestionsDoNotAssumeAFirstRequest(answer: DemoSession.PermitAnswer) throws {
+        let d = try session()
+        d.answerTaxCode(.notSure)
+        d.answerPermit(answer)
+        let q = try #require(d.move?.supportQuestion)
+        #expect(!q.localizedCaseInsensitiveContains("first"))
+    }
+
+    @Test func theChangeShowsWhatWasAddedAndRemoved() throws {
+        let d = try session()
+        d.answerPermit(.appliedWithReceipt)
+        d.answerPermit(.notApplied)
+        #expect(d.lastChange.added == ["I have not yet applied for a residence permit."])
+        #expect(d.lastChange.removed.contains("I have submitted my residence-permit application."))
+        #expect(d.lastChange.announcement.contains("No longer says"))
+        d.answerPermit(.notSure)
+        #expect(d.lastChange.added.isEmpty)
+    }
+
+    @Test func theMainButtonFollowsTheExchangeUntilItEnds() throws {
+        let d = try session()
+        d.answerTaxCode(.firstRequest)
+        d.answerPermit(.notApplied)
+        #expect(!d.rehearsalEnded)
+        while !d.rehearsalEnded, let next = d.honestChoices.first { d.choose(next.id) }
+        #expect(d.rehearsalEnded)
+    }
+
+    @Test func storyFieldsAreExplicitAndSourcedSeparately() throws {
+        let story = try loadContent().story
+        #expect(!story.creatorOpeningParagraphs.isEmpty && !story.creatorClosingParagraphs.isEmpty)
+        for (_, m) in story.nextMoves {
+            #expect(!m.sourcedNote.isEmpty && !m.suggestion.isEmpty && !m.sourceIDs.isEmpty)
+            #expect(m.sourcedNote != m.suggestion)
+        }
     }
 }

@@ -161,9 +161,40 @@ struct TodayView: View {
                     }
                 }
             }
+            let pastCount = model.personal.appointments.count - upcoming.count
+            if pastCount > 0 {
+                NavigationLink { PastAppointmentsView() } label: {
+                    Label("Past appointments (\(pastCount))", systemImage: "clock.arrow.circlepath")
+                        .frame(minHeight: 44)
+                }
+            }
             Button { addingAppointment = true } label: { Label("Record an appointment", systemImage: "calendar.badge.plus") }
                 .disabled(!model.canWrite)
         }
+    }
+}
+
+/// Appointments more than a day old, newest first, so a visit can still be opened, edited,
+/// deleted or followed up ("What did they ask you to do next?").
+struct PastAppointmentsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let past = model.personal.appointments
+            .filter { ($0.date ?? .distantPast) <= model.clock.now.addingTimeInterval(-24 * 3600) }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        List(past) { a in
+            NavigationLink { AppointmentDetailView(appointmentID: a.id) } label: {
+                VStack(alignment: .leading) {
+                    Text(a.title).font(.body).bold()
+                    if let d = a.date { Text("\(RomeTime.format(d)) · Italy time").font(.subheadline) }
+                }
+            }
+        }
+        .overlay { if past.isEmpty { ContentUnavailableView("No past appointments", systemImage: "calendar") } }
+        .scrollContentBackground(.hidden)
+        .background(Color.paper.ignoresSafeArea())
+        .navigationTitle("Past appointments")
     }
 }
 

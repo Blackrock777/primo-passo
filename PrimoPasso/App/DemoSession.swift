@@ -10,8 +10,10 @@ enum DemoBranch: String, CaseIterable, Sendable {
     case notApplied = "not-applied"
     case unsure
 
-    static func from(_ facts: SituationFacts) -> DemoBranch {
-        if facts.firstTaxCodeRequest == false { return .hasTaxCode }
+    /// `hasAssignedCode` must be an explicit answer ("Sam already has an assigned code").
+    /// "Not a first request" alone does not mean a code was assigned.
+    static func from(_ facts: SituationFacts, hasAssignedCode: Bool = false) -> DemoBranch {
+        if hasAssignedCode && facts.firstTaxCodeRequest == false { return .hasTaxCode }
         if facts.permitIssued == true { return .issued }
         if facts.permitApplicationSubmitted == true { return .submitted }
         if facts.permitApplicationSubmitted == false { return .notApplied }
@@ -75,8 +77,11 @@ final class DemoSession {
     private(set) var rehearsal: RehearsalState
     private var answeredTaxCode = false
     private var answeredPermit = false
-    /// The sentences the latest answer added to the card, so the screen can point at them.
-    private(set) var newSentences: Set<String> = []
+    /// What the latest answer changed on the card, so the screen can show cause and effect.
+    private(set) var lastChange = CardChange()
+    var newSentences: Set<String> { Set(lastChange.added) }
+    /// Set only by the explicit "already has an assigned code" answer.
+    private var hasAssignedCode = false
 
     init(content: ContentPack, clock: AppClock = SystemClock(), store: StateStore = InMemoryStateStore()) {
         self.content = content
@@ -111,7 +116,7 @@ final class DemoSession {
     var taxCodeAnswer: TaxCodeAnswer? {
         switch state.facts.firstTaxCodeRequest {
         case true?: .firstRequest
-        case false?: .alreadyHasOne
+        case false?: hasAssignedCode ? .alreadyHasOne : nil   // "No" from More details is not "has a code"
         case nil: answeredTaxCode ? .notSure : nil
         }
     }
@@ -127,6 +132,7 @@ final class DemoSession {
 
     func answerTaxCode(_ answer: TaxCodeAnswer) {
         answeredTaxCode = true
+        hasAssignedCode = answer == .alreadyHasOne
         update { f in
             f.firstTaxCodeRequest = switch answer { case .firstRequest: true; case .alreadyHasOne: false; case .notSure: nil }
         }
@@ -149,11 +155,12 @@ final class DemoSession {
     }
 
     private func update(_ change: (inout SituationFacts) -> Void) {
-        let before = Set(phraseCard.sentences.map(\.text))
+        let before = phraseCard
         var f = state.facts
         change(&f)
         try? StateTransitions.setFacts(f, in: &state, content: content)
-        newSentences = Set(phraseCard.sentences.filter { !before.contains($0.text) && $0.topic != .closing }.map(\.text))
+        if state.facts.firstTaxCodeRequest != false { hasAssignedCode = false }
+        lastChange = CardChange(from: before, to: phraseCard)
         // A rehearsal started under other facts may now claim something untrue: start it again.
         rehearsal = RehearsalEngine.start(content.rehearsal)
         persist()
@@ -162,7 +169,9 @@ final class DemoSession {
     // MARK: Rehearse
 
     var honestChoices: [RehearsalChoice] {
-        content.rehearsal.node(rehearsal.nodeID).map { RehearsalEngine.honestChoices($0, facts: state.facts) } ?? []
+        content.rehearsal.node(rehearsal.nodeID).map {
+            RehearsalEngine.honestChoices($0, facts: state.facts, scene: content.rehearsal)
+        } ?? []
     }
 
     func choose(_ choiceID: String) {
@@ -172,12 +181,15 @@ final class DemoSession {
         rehearsal = next
     }
 
+    /// The exchange has reached its last line, so moving on does not skip it.
+    var rehearsalEnded: Bool { content.rehearsal.node(rehearsal.nodeID)?.ends ?? true }
+
     func rehearsalBack() { rehearsal = RehearsalEngine.back(rehearsal) }
     func restartRehearsal() { rehearsal = RehearsalEngine.start(content.rehearsal) }
 
     // MARK: Next move
 
-    var branch: DemoBranch { DemoBranch.from(state.facts) }
+    var branch: DemoBranch { DemoBranch.from(state.facts, hasAssignedCode: hasAssignedCode) }
     var move: DemoMove? { content.story.nextMoves[branch.rawValue] }
 
     /// The card sentences that answer "Permesso di soggiorno?", chosen by meaning.
@@ -216,7 +228,8 @@ final class DemoSession {
         rehearsal = RehearsalEngine.start(content.rehearsal)
         answeredTaxCode = false
         answeredPermit = false
-        newSentences = []
+        hasAssignedCode = false
+        lastChange = CardChange()
         try? store.deleteAll()
     }
 
@@ -240,4 +253,28 @@ final class DemoSession {
         go(to: chapter)
     }
     #endif
+}
+
+/// The difference an answer made to the card's own sentences (the closing question never changes).
+struct CardChange: Equatable, Sendable {
+    var added: [String] = []
+    var removed: [String] = []
+
+    init() {}
+    init(from old: PhraseCard, to new: PhraseCard) {
+        let before = old.sentences.filter { $0.topic != .closing }.map(\.text)
+        let after = new.sentences.filter { $0.topic != .closing }.map(\.text)
+        added = after.filter { !before.contains($0) }
+        removed = before.filter { !after.contains($0) }
+    }
+
+    var isEmpty: Bool { added.isEmpty && removed.isEmpty }
+
+    /// A short VoiceOver announcement of what changed, not the whole card.
+    var announcement: String {
+        var parts: [String] = []
+        if !added.isEmpty { parts.append("Card now says: " + added.joined(separator: " ")) }
+        if !removed.isEmpty { parts.append("No longer says: " + removed.joined(separator: " ")) }
+        return parts.isEmpty ? "Nothing changed on the card." : parts.joined(separator: " ")
+    }
 }

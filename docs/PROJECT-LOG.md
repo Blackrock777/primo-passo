@@ -197,7 +197,7 @@ Risks to keep in mind:
 ## 12. Stage 5b (2026-12-09): one counter encounter
 Codex brief received and implemented. Full detail in `docs/STAGES.md` (Stage 5b).
 
-- **Bugs:** all 12 reported defects were still present. Each was reproduced with a regression test and fixed.
+- **Bugs:** all 12 reported defects were still present. Each got a regression test and a fix. *(Correction, Stage 5c: Codex's review showed that fixes 3, 4, 5, 7 and 10–12 were incomplete. See §14.)*
 - **The story is now five steps:**
   1. At the counter
   2. Find Sam's explanation
@@ -281,8 +281,36 @@ Each fix has a regression test, and 25 tests were added in total. Some tests use
 ### What exists now
 | Area | State |
 |---|---|
-| **Demo** | 5 steps, about 150 s target, honest by construction |
+| **Demo** | 5 steps, about 150 s design target (not measured). Honesty filter incomplete at this stage; see §14 |
 | **Personal journey** | Today, My Journey, Help, My card, rehearsal, appointments + reminders, After the visit, worry router |
 | **Content** | Sourced English JSON; every next move lists its sources |
 | **Tests** | 95 in 14 suites |
 | **Not done** | Usability test, real-device and VoiceOver checks, Kapil's own wording, human source review, Apple 2027 rule check |
+
+## 14. Stage 5c (2026-12-09): finishing the trust fixes
+
+**Input:** Codex's review of Stage 5b. It found that several Stage 5b fixes were incomplete:
+- reminder races during a suspended add and during reconcile;
+- the worry router not owning or limiting its model work;
+- an implicit read-aloud audio lifecycle;
+- withdrawn and issued facts not handled;
+- rehearsal choices without a fact patch counted as honest;
+- v1 documents not migrated;
+- a "has a tax code" branch inferred from "not a first request".
+
+It also asked for a lighter step 1, cause and effect in step 2, and a usability plan that measures behaviour.
+
+**How it was done:**
+1. **Reminders:** rewrote `ReminderService` so every side effect runs in one ordered chain. Added an add gate and failing adds to the fake scheduler, then wrote one test per race Codex described.
+2. **Facts:** added the withdrawal rules and a state-aware route. Facts now drive progress only on the supported route, and the route now considers an issued permit.
+3. **Rehearsal:** added `requires` and `claims` to the content model and the content. The validator now rejects any node with no honest answer when nothing is confirmed. A test walks every path for all 27 permit-fact combinations.
+4. **v1 migration:** migrated only the three same-meaning document items. The ambiguous ones stay as checklist items.
+5. **Worry router:** request ownership and an in-flight counter, tested with a fake model that ignores cancellation and counts calls.
+6. **Read-aloud:** explicit activate, deactivate and interruption handling. The tests cover the bookkeeping only.
+7. **Story:** restructured the story content (explicit creator fields; sourced note vs suggestion) and redesigned steps 1–3.
+8. **Checks:** 115 tests, 4 green runs, a clean build and the linter. Captured top and bottom screenshots of each step, plus AX5 and iPad dark.
+9. **Docs:** corrected the overclaims in §12/§13 and in the Stage 5b prompt, revised the usability plan (A–F), and wrote the Stage 5c section in STAGES.
+
+**Not committed or pushed:** the brief said so. Kapil decides when.
+
+**Pending:** a device check, a VoiceOver pass, the usability test, human source review, Kapil's approval of every authored line, and the icon question.

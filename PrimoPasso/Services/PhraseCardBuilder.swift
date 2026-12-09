@@ -101,12 +101,17 @@ enum RehearsalEngine {
     }
 
     /// The choices a student can make without claiming anything they have not confirmed.
-    /// A choice with no facts attached (a question, "not sure", "continue") is always honest.
-    static func honestChoices(_ node: RehearsalNode, facts: SituationFacts) -> [RehearsalChoice] {
-        node.choices.filter { isHonest($0.patch, facts: facts) }
+    /// A choice is offered only if its proposed facts, the facts its label states, and the facts
+    /// stated by the line it leads to are all confirmed. A missing patch is not a free pass.
+    static func honestChoices(_ node: RehearsalNode, facts: SituationFacts, scene: RehearsalScene) -> [RehearsalChoice] {
+        node.choices.filter { c in
+            isConfirmed(c.patch, facts: facts) && isConfirmed(c.requires, facts: facts)
+                && isConfirmed(scene.node(c.next)?.claims, facts: facts)
+        }
     }
 
-    static func isHonest(_ patch: FactPatch?, facts: SituationFacts) -> Bool {
+    /// Every stated fact must equal a confirmed fact. Unknown confirms nothing.
+    static func isConfirmed(_ patch: FactPatch?, facts: SituationFacts) -> Bool {
         guard let p = patch else { return true }
         if let v = p.permitIssued, facts.permitIssued != v { return false }
         // Exact match only: a permit holder is not offered "I have submitted an application",

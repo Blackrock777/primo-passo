@@ -25,6 +25,7 @@ struct StoryView: View {
                             // At the largest sizes a floating bar would cover the page; the controls end the page instead.
                             inlineControls
                         }
+                        Color.clear.frame(height: 1).id("bottom")
                     }
                     .foregroundStyle(Color.ink)
                     .padding(Theme.Spacing.page)
@@ -35,6 +36,15 @@ struct StoryView: View {
                     proxy.scrollTo("top", anchor: .top)
                     titleFocused = true   // VoiceOver lands on the new chapter title
                 }
+                #if DEBUG
+                .task {
+                    // Screenshot helper: `-scrollToBottom` shows the content below the fold.
+                    if ProcessInfo.processInfo.arguments.contains("-scrollToBottom") {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
+                }
+                #endif
             }
             .background(Color.paper.ignoresSafeArea())
             // Functional layer: floating glass controls that join the scroll edge effect.
@@ -88,6 +98,8 @@ struct StoryView: View {
 
     // MARK: Controls
 
+    private var followsRehearsal: Bool { session.chapter == .rehearse && !session.rehearsalEnded }
+
     private func forward() {
         if session.chapter == .close { model.startJourney() } else { move { session.advance() } }
     }
@@ -106,14 +118,24 @@ struct StoryView: View {
                     .buttonStyle(.glass)
                     .foregroundStyle(Color.ink)
                 }
-                Button(action: forward) {
-                    Label(session.chapter.forwardLabel,
-                          systemImage: session.chapter == .close ? "figure.walk" : "chevron.right")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(Color.paper)
+                if followsRehearsal {
+                    // While the exchange is under way, its own choices are the main action. Skipping stays possible.
+                    Button(action: forward) {
+                        Label("Skip to the next move", systemImage: "forward")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .foregroundStyle(Color.ink)
+                } else {
+                    Button(action: forward) {
+                        Label(session.chapter.forwardLabel,
+                              systemImage: session.chapter == .close ? "figure.walk" : "chevron.right")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(Color.paper)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(session.chapter == .close ? .sage : .ink)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(session.chapter == .close ? .sage : .ink)
             }
         }
         .font(.headline)
@@ -127,10 +149,15 @@ struct StoryView: View {
     /// Accessibility text sizes: full-width, wrapping content-layer buttons at the end of the page.
     private var inlineControls: some View {
         VStack(spacing: Theme.Spacing.medium) {
-            Button(action: forward) {
-                Text(session.chapter.forwardLabel).multilineTextAlignment(.center)
+            if followsRehearsal {
+                Button(action: forward) { Text("Skip to the next move").multilineTextAlignment(.center) }
+                    .buttonStyle(SecondaryButtonStyle())
+            } else {
+                Button(action: forward) {
+                    Text(session.chapter.forwardLabel).multilineTextAlignment(.center)
+                }
+                .buttonStyle(PrimaryButtonStyle(tint: session.chapter == .close ? .sage : .ink))
             }
-            .buttonStyle(PrimaryButtonStyle(tint: session.chapter == .close ? .sage : .ink))
             if session.chapter != .encounter {
                 Button { move { session.back() } } label: { Text("Back") }
                     .buttonStyle(SecondaryButtonStyle())
@@ -147,72 +174,31 @@ struct StoryView: View {
 
 private struct EncounterChapter: View {
     let session: DemoSession
+    @State private var aboutScene = false
 
     var body: some View {
         let story = session.content.story
         VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
             // The label comes before the encounter, so nothing below reads as a transcript.
-            Label(story.momentReconstructionNote, systemImage: "theatermasks")
-                .font(.footnote).foregroundStyle(Color.inkSecondary)
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Label(story.sceneLabel, systemImage: "theatermasks")
+                    .font(.footnote).foregroundStyle(Color.inkSecondary)
+                Button(aboutScene ? "Hide details" : "About this scene") { aboutScene.toggle() }
+                    .font(.footnote).bold().frame(minHeight: 44)
+                if aboutScene {
+                    Text(story.momentReconstructionNote).font(.footnote).foregroundStyle(Color.inkSecondary)
+                }
+            }
             VStack(alignment: .leading, spacing: Theme.Spacing.small) {
                 Text("From the creator").font(.caption).bold().foregroundStyle(Color.terracotta)
-                ForEach(story.encounterParagraphs, id: \.self) { Text($0) }
+                ForEach(story.creatorOpeningParagraphs, id: \.self) { Text($0) }
             }
             .accessibilityElement(children: .combine)
             CounterScene(stage: .before)
-                .frame(height: 190)
+                .frame(height: 140)
             SpeechBubble(speaker: "Office staff", text: story.momentStaffLine, translation: story.momentStaffLineEnglish)
-            VocabularyList(ids: story.momentTermIDs, pack: session.content)
-            NotebookCard {
-                Label("Now help \(session.name)", systemImage: "person.crop.circle").font(.headline)
-                Text(story.demoStudentDescription)
-            }
+            GlossaryChips(ids: story.momentTermIDs, pack: session.content)
         }
-    }
-}
-
-/// Italian words in the scene with their English names. Tapping one opens the plain-English explanation.
-private struct VocabularyList: View {
-    let ids: [String]
-    let pack: ContentPack
-    @State private var shown: GlossaryTerm?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-            Text("Words you may hear").font(.subheadline).bold().foregroundStyle(Color.inkSecondary)
-            ForEach(ids.compactMap(pack.term)) { term in
-                Button { shown = term } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(term.original).italic().bold()
-                        Text("— \(term.englishName)")
-                        Spacer(minLength: 0)
-                        Image(systemName: "info.circle").foregroundStyle(Color.inkSecondary).accessibilityHidden(true)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(term.original): \(term.englishName)")
-                .accessibilityHint("Opens a plain-English explanation")
-            }
-        }
-        .sheet(item: $shown) { t in GlossaryCardView(term: t, sources: t.sourceIDs.compactMap(pack.source)) }
-    }
-}
-
-extension GlossaryTerm {
-    /// "Residence permit (permesso di soggiorno)" -> "permesso di soggiorno"
-    var original: String {
-        if let open = term.firstIndex(of: "("), let close = term.lastIndex(of: ")"), open < close {
-            return String(term[term.index(after: open)..<close])
-        }
-        return term
-    }
-    /// "Residence permit (permesso di soggiorno)" -> "Residence permit"
-    var englishName: String {
-        guard let open = term.firstIndex(of: "(") else { return term }
-        return term[..<open].trimmingCharacters(in: .whitespaces)
     }
 }
 
@@ -221,34 +207,42 @@ extension GlossaryTerm {
 private struct ExplainChapter: View {
     @Bindable var session: DemoSession
     @State private var changingTaxCode = false
+    @State private var changingPermit = false
     @State private var moreDetails = false
+    @State private var fullCard = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-            Text(session.content.story.explainIntro).foregroundStyle(Color.inkSecondary)
+            Text(session.content.story.demoStudentDescription).foregroundStyle(Color.inkSecondary)
+            Text(session.content.story.explainIntro).font(.subheadline).foregroundStyle(Color.inkSecondary)
 
             if let answer = session.taxCodeAnswer, !changingTaxCode {
-                AnsweredRow(number: 1, summary: "First tax code: \(short(answer))") { changingTaxCode = true }
+                AnsweredRow(number: 1, summary: "First tax-code request: \(short(answer))") { changingTaxCode = true }
             } else {
-                QuestionCard(number: 1, question: "Is this \(session.name)'s first Italian tax code?") {
+                QuestionCard(number: 1, question: "Is this \(session.name)'s first Italian tax-code request?") {
                     ChoiceList(options: DemoSession.TaxCodeAnswer.allCases.map { ($0, label($0)) },
-                               selection: session.taxCodeAnswer, label: "First tax code") {
+                               selection: session.taxCodeAnswer, label: "First tax-code request") {
                         session.answerTaxCode($0)
                         changingTaxCode = false
                     }
                 }
             }
 
-            if session.taxCodeAnswer != nil {
-                QuestionCard(number: 2, question: "Where is \(session.name) with the residence permit?") {
-                    ChoiceList(options: DemoSession.PermitAnswer.allCases.map { ($0, label($0)) },
-                               selection: session.permitAnswer, label: "Residence permit") {
-                        session.answerPermit($0)
+            if session.taxCodeAnswer != nil && !changingTaxCode {
+                if let answer = session.permitAnswer, !changingPermit {
+                    AnsweredRow(number: 2, summary: "Permit: \(short(answer))") { changingPermit = true }
+                } else {
+                    QuestionCard(number: 2, question: "Where is \(session.name) with the residence permit?") {
+                        ChoiceList(options: DemoSession.PermitAnswer.allCases.map { ($0, label($0)) },
+                                   selection: session.permitAnswer, label: "Residence permit") {
+                            session.answerPermit($0)
+                            changingPermit = false
+                        }
                     }
                 }
             }
 
-            SituationCardView(card: session.phraseCard, newest: session.newSentences)
+            CardPreview(session: session) { fullCard = true }
 
             Button { moreDetails = true } label: {
                 Label("More details: documents and other facts", systemImage: "slider.horizontal.3")
@@ -256,6 +250,23 @@ private struct ExplainChapter: View {
                     .frame(minHeight: 44, alignment: .leading)
             }
             .font(.subheadline).bold()
+        }
+        // Announce only what changed, not the whole card.
+        .onChange(of: session.lastChange) { _, change in
+            AccessibilityNotification.Announcement(change.announcement).post()
+        }
+        .sheet(isPresented: $fullCard) {
+            NavigationStack {
+                ScrollView {
+                    SituationCardView(card: session.phraseCard, newest: session.newSentences)
+                        .foregroundStyle(Color.ink)
+                        .padding(Theme.Spacing.page)
+                }
+                .background(Color.paper.ignoresSafeArea())
+                .navigationTitle("\(session.name)'s situation card")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close) { fullCard = false } } }
+            }
         }
         .sheet(isPresented: $moreDetails) {
             NavigationStack {
@@ -278,22 +289,71 @@ private struct ExplainChapter: View {
 
     private func label(_ a: DemoSession.TaxCodeAnswer) -> String {
         switch a {
-        case .firstRequest: "Yes, it is the first one"
-        case .alreadyHasOne: "No, \(session.name) already has one"
+        case .firstRequest: "Yes, it is the first request"
+        case .alreadyHasOne: "No, \(session.name) already has an assigned code"
         case .notSure: "Not sure"
         }
     }
 
     private func short(_ a: DemoSession.TaxCodeAnswer) -> String {
-        switch a { case .firstRequest: "yes"; case .alreadyHasOne: "already has one"; case .notSure: "not sure" }
+        switch a { case .firstRequest: "yes"; case .alreadyHasOne: "already has a code"; case .notSure: "not sure" }
     }
 
     private func label(_ a: DemoSession.PermitAnswer) -> String {
         switch a {
         case .notApplied: "\(session.name) has not applied yet"
-        case .appliedWithReceipt: "Applied: \(session.name) has the post-office receipt, but no permit card yet"
+        case .appliedWithReceipt: "\(session.name) submitted the application. The permit has not been issued, and the postal receipt is with \(session.name)."
         case .hasPermit: "\(session.name) already has the permit card"
         case .notSure: "Not sure"
+        }
+    }
+
+    private func short(_ a: DemoSession.PermitAnswer) -> String {
+        switch a {
+        case .notApplied: "not applied yet"
+        case .appliedWithReceipt: "submitted, has receipt"
+        case .hasPermit: "has the permit"
+        case .notSure: "not sure"
+        }
+    }
+}
+
+/// A compact, live view of what Sam can say, right under the decision. It marks what the last answer
+/// added and removed (cause and effect); the full card with "Why this sentence?" is one tap away.
+private struct CardPreview: View {
+    let session: DemoSession
+    let openFullCard: () -> Void
+
+    var body: some View {
+        let lines = session.phraseCard.sentences.filter { $0.topic != .closing }
+        let change = session.lastChange
+        NotebookCard {
+            Label("What \(session.name) can say now", systemImage: "text.bubble").font(.headline).foregroundStyle(Color.sage)
+            if lines.isEmpty {
+                Text("Nothing is confirmed yet, so \(session.name) can still ask: “\(session.content.story.unsureAnswer)”")
+            } else {
+                ForEach(lines) { line in
+                    let isNew = change.added.contains(line.text)
+                    Label { Text(line.text).bold(isNew) } icon: {
+                        Image(systemName: isNew ? "plus.circle.fill" : "circle.fill")
+                            .foregroundStyle(isNew ? Color.sage : Color.inkSecondary.opacity(0.4))
+                            .imageScale(isNew ? .medium : .small)
+                    }
+                    .accessibilityLabel(isNew ? "New: \(line.text)" : line.text)
+                }
+            }
+            ForEach(change.removed, id: \.self) { line in
+                Label { Text(line).strikethrough().foregroundStyle(Color.inkSecondary) } icon: {
+                    Image(systemName: "minus.circle.fill").foregroundStyle(Color.terracotta)
+                }
+                .accessibilityLabel("Removed: \(line)")
+            }
+            if change.isEmpty && session.taxCodeAnswer == .notSure || (change.isEmpty && session.permitAnswer == .notSure) {
+                Text("“Not sure” adds nothing to the card. That keeps it honest.")
+                    .font(.footnote).foregroundStyle(Color.inkSecondary)
+            }
+            Button("See the full card", systemImage: "rectangle.expand.vertical", action: openFullCard)
+                .font(.subheadline).bold().frame(minHeight: 44)
         }
     }
 }
@@ -390,9 +450,13 @@ private struct NextMoveChapter: View {
                 NotebookCard {
                     Label("Next move", systemImage: "arrow.right.circle.fill").font(.headline).foregroundStyle(Color.sage)
                     Text(move.action).font(.title3).bold()
-                    Text(move.reason)
+                    Text(move.sourcedNote)
                     let sources = move.sourceIDs.compactMap(session.content.source)
-                    Text("From: " + sources.map(\.title).joined(separator: "; "))
+                    Text("Source: " + sources.map(\.title).joined(separator: "; "))
+                        .font(.footnote).foregroundStyle(Color.inkSecondary)
+                    Label { Text(move.suggestion) } icon: { Image(systemName: "lightbulb") }
+                        .font(.subheadline)
+                    Text("Primo Passo suggests this; it is not a source's wording.")
                         .font(.footnote).foregroundStyle(Color.inkSecondary)
                 }
                 NotebookCard {
@@ -425,7 +489,7 @@ private struct CloseChapter: View {
             Text(story.bookendNote).font(.footnote).foregroundStyle(Color.inkSecondary)
             NotebookCard {
                 Text("Why I built this").font(.headline).foregroundStyle(Color.terracotta)
-                ForEach(story.closingParagraphs, id: \.self) { Text($0) }
+                ForEach(story.creatorClosingParagraphs, id: \.self) { Text($0) }
             }
             Button("Replay the story", systemImage: "arrow.counterclockwise") { session.reset() }
                 .font(.subheadline).frame(minHeight: 44)

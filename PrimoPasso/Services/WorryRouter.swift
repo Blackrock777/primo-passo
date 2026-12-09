@@ -53,6 +53,11 @@ final class WorryRouter {
     /// The trimmed question the current outcome answers. A result never outlives its question.
     private(set) var question: String?
     private var generation = 0
+    /// The router owns its lookup, so a superseded or abandoned one is cancelled, not left running.
+    private var current: Task<Void, Never>?
+    /// Model calls still running, including ones that ignored cancellation after a timeout.
+    /// While one is in flight, new questions use keywords instead of starting another model call.
+    nonisolated let modelWork = InFlightCounter()
 
     init(classifier: WorryClassifier?, timeout: Duration = .seconds(8)) {
         self.classifier = classifier
@@ -63,7 +68,16 @@ final class WorryRouter {
         modelStatus = await classifier?.availability() ?? .unavailable("On-device model not included")
     }
 
-    func reset() { generation += 1; question = nil; outcome = .idle }
+    func reset() { generation += 1; question = nil; outcome = .idle; current?.cancel(); current = nil }
+
+    /// Starts a lookup owned by the router. A newer start, an edit, `reset()` or `cancel()` cancels it.
+    func start(_ worry: String, topics: [HelpTopic]) {
+        current?.cancel()
+        current = Task { await submit(worry, topics: topics) }
+    }
+
+    /// For when the screen goes away.
+    func cancel() { current?.cancel(); current = nil; if outcome == .working { outcome = .idle; question = nil } }
 
     /// Call on every edit. Any change to the question clears a result (or a pending lookup) for the old one.
     func textChanged(_ text: String) {
@@ -80,10 +94,16 @@ final class WorryRouter {
         outcome = .working
 
         var note: String?
-        if let classifier, await classifier.availability() == .available {
+        if modelWork.count > 0 {
+            note = "The on-device model is still finishing an earlier question."
+        } else if let classifier, await classifier.availability() == .available {
             guard mine == generation else { return }
+            let work = modelWork
             do {
-                let id = try await Self.withTimeout(timeout) { try await classifier.classify(String(text.prefix(300)), topics: topics) }
+                let id = try await Self.withTimeout(timeout) {
+                    work.begin(); defer { work.end() }
+                    return try await classifier.classify(String(text.prefix(300)), topics: topics)
+                }
                 guard mine == generation else { return }                       // a newer question replaced this one
                 if let id, topics.contains(where: { $0.id == id }) {           // only bundled IDs are accepted
                     outcome = .matched(topicID: id, method: .onDevice)
@@ -152,4 +172,13 @@ private final class ResumeOnce<T: Sendable>: @unchecked Sendable {
             lock.unlock()
         }
     }
+}
+
+/// A thread-safe count of running operations.
+final class InFlightCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+    func begin() { lock.lock(); value += 1; lock.unlock() }
+    func end() { lock.lock(); value -= 1; lock.unlock() }
 }

@@ -66,6 +66,8 @@ struct HelpView: View {
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Help")
         }
+        // Leaving the Help tab cancels a lookup in progress. (Not on the section: List rows disappear on scroll.)
+        .onDisappear { router.cancel() }
     }
 }
 
@@ -112,7 +114,7 @@ struct SettingsView: View {
                 ForEach(model.content?.pack.sources ?? []) { SourceRow(source: $0) }
             }
             Section("Why I built this") {
-                ForEach(model.content?.pack.story.momentParagraphs ?? [], id: \.self) { Text($0) }
+                ForEach(model.content?.pack.story.creatorParagraphs ?? [], id: \.self) { Text($0) }
             }
             Section {
                 Button("Delete my local data", role: .destructive) { confirmDelete = true }
@@ -139,9 +141,9 @@ struct WorrySection: View {
             TextField("e.g. The office asked for a document I don't have", text: $worry, axis: .vertical)
                 .lineLimit(1...3)
                 .submitLabel(.go)
-                .onSubmit { Task { await router.submit(worry, topics: topics) } }
+                .onSubmit { router.start(worry, topics: topics) }
             Button {
-                Task { await router.submit(worry, topics: topics) }
+                router.start(worry, topics: topics)
             } label: {
                 Label("Find the right topic", systemImage: "arrow.turn.down.right")
             }

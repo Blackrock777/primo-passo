@@ -190,7 +190,10 @@ struct RehearsalChoice: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let label: String
     let next: String
+    /// Facts this choice proposes for the card (state change).
     let patch: FactPatch?
+    /// Facts the label itself states, e.g. "I have a receipt" needs the receipt. Eligibility only; changes nothing.
+    let requires: FactPatch?
 }
 
 struct RehearsalNode: Codable, Identifiable, Hashable, Sendable {
@@ -202,6 +205,8 @@ struct RehearsalNode: Codable, Identifiable, Hashable, Sendable {
     let glossaryIDs: [String]
     let isEnd: Bool?
     let choices: [RehearsalChoice]
+    /// Facts a student line states as true, so it is only reached when they are confirmed.
+    let claims: FactPatch?
 
     var ends: Bool { isEnd ?? false }
 }
@@ -216,21 +221,28 @@ struct RehearsalScene: Codable, Hashable, Sendable {
 }
 
 /// One authored "next move" for a branch of the demo. Chosen by confirmed facts, never generated.
+/// What a source says (`sourcedNote`) is kept apart from what the app suggests (`suggestion`).
 struct DemoMove: Codable, Hashable, Sendable {
     let action: String
-    let reason: String
+    /// Only what the listed sources support.
+    let sourcedNote: String
+    /// The app's own advice. Shown with a "Primo Passo suggests" label, never as a source's words.
+    let suggestion: String
     let taskID: String?
     let sourceIDs: [String]
-    /// A question the student can save for a real support person.
+    /// A question the student can save for a real support person. Neutral about unconfirmed facts.
     let supportQuestion: String
 }
 
 struct StoryContent: Codable, Hashable, Sendable {
-    /// The creator's own account. Shown as written; never paraphrased by the app.
-    let momentParagraphs: [String]
+    /// Authored from Kapil's account of his own experience. Draft wording: Kapil approves it.
+    let creatorOpeningParagraphs: [String]
+    let creatorClosingParagraphs: [String]
     let demoStudentName: String
+    /// The fictional sample's scope (type D study visa, PoliTO). Never Kapil's history.
     let demoStudentDescription: String
-    /// Shown before the encounter begins.
+    /// Short label shown before the encounter; the full note is under "About this scene".
+    let sceneLabel: String
     let momentReconstructionNote: String
     let momentStaffLine: String
     let momentStaffLineEnglish: String
@@ -245,13 +257,8 @@ struct StoryContent: Codable, Hashable, Sendable {
     let bookendTitle: String
     let bookendStaffLine: String
     let bookendNote: String
-}
 
-extension StoryContent {
-    /// The creator's first two sentences open the encounter: the tax code and the permit question.
-    var encounterParagraphs: [String] { Array(momentParagraphs.prefix(2)) }
-    /// The rest (community, PISA, why the app exists) closes the story.
-    var closingParagraphs: [String] { Array(momentParagraphs.dropFirst(2)) }
+    var creatorParagraphs: [String] { creatorOpeningParagraphs + creatorClosingParagraphs }
 }
 
 struct ContentPack: Codable, Sendable {

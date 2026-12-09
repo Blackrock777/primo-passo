@@ -25,7 +25,7 @@ struct RootView: View {
         }
         .task {
             // Remove orphaned or duplicate pending reminders left from a previous run.
-            if model.canWrite { await model.reminders.reconcile(model.personal.appointments) }
+            await model.reconcileReminders()
         }
     }
 }

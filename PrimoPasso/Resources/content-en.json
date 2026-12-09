@@ -1099,7 +1099,8 @@
             "next": "have-permit",
             "patch": {
               "permitIssued": true
-            }
+            },
+            "requires": null
           },
           {
             "id": "submitted",
@@ -1107,7 +1108,8 @@
             "next": "submitted",
             "patch": {
               "permitApplicationSubmitted": true
-            }
+            },
+            "requires": null
           },
           {
             "id": "not-applied",
@@ -1115,15 +1117,18 @@
             "next": "not-applied",
             "patch": {
               "permitApplicationSubmitted": false
-            }
+            },
+            "requires": null
           },
           {
             "id": "unsure",
             "label": "I am unsure which document this means.",
             "next": "unsure",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "unsure",
@@ -1143,6 +1148,10 @@
             "next": "submitted",
             "patch": {
               "permitApplicationSubmitted": true
+            },
+            "requires": {
+              "documentID": "permit-receipt",
+              "documentHave": true
             }
           },
           {
@@ -1151,21 +1160,25 @@
             "next": "not-applied",
             "patch": {
               "permitApplicationSubmitted": false
-            }
+            },
+            "requires": null
           },
           {
             "id": "unsure-none",
             "label": "I have none of these with me.",
             "next": "none-with-me",
-            "patch": null
+            "patch": null,
+            "requires": null
           },
           {
             "id": "unsure-still",
             "label": "I am still not sure.",
             "next": "still-unsure",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "still-unsure",
@@ -1179,9 +1192,11 @@
             "id": "still-continue",
             "label": "Next line",
             "next": "next-step",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "submitted",
@@ -1198,9 +1213,13 @@
             "id": "submitted-continue",
             "label": "Next line",
             "next": "receipt-ask",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": {
+          "permitApplicationSubmitted": true
+        }
       },
       {
         "id": "receipt-ask",
@@ -1219,7 +1238,8 @@
             "patch": {
               "documentID": "permit-receipt",
               "documentHave": true
-            }
+            },
+            "requires": null
           },
           {
             "id": "receipt-no",
@@ -1228,15 +1248,18 @@
             "patch": {
               "documentID": "permit-receipt",
               "documentHave": false
-            }
+            },
+            "requires": null
           },
           {
             "id": "receipt-unsure",
             "label": "I am not sure I have it with me.",
             "next": "receipt-unsure",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "missing",
@@ -1250,9 +1273,14 @@
             "id": "missing-continue",
             "label": "Next line",
             "next": "end",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": {
+          "documentID": "permit-receipt",
+          "documentHave": false
+        }
       },
       {
         "id": "receipt-unsure",
@@ -1268,9 +1296,11 @@
             "id": "receipt-unsure-continue",
             "label": "Next line",
             "next": "end",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "none-with-me",
@@ -1284,9 +1314,14 @@
             "id": "none-continue",
             "label": "Next line",
             "next": "next-step",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": {
+          "documentID": "permit-receipt",
+          "documentHave": false
+        }
       },
       {
         "id": "not-applied",
@@ -1302,9 +1337,13 @@
             "id": "not-applied-continue",
             "label": "Next line",
             "next": "next-step",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": {
+          "permitApplicationSubmitted": false
+        }
       },
       {
         "id": "have-permit",
@@ -1320,9 +1359,13 @@
             "id": "have-continue",
             "label": "Next line",
             "next": "next-step",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": {
+          "permitIssued": true
+        }
       },
       {
         "id": "next-step",
@@ -1336,9 +1379,11 @@
             "id": "next-continue",
             "label": "Next line",
             "next": "end",
-            "patch": null
+            "patch": null,
+            "requires": null
           }
-        ]
+        ],
+        "claims": null
       },
       {
         "id": "end",
@@ -1347,61 +1392,66 @@
         "note": null,
         "glossaryIDs": [],
         "isEnd": true,
-        "choices": []
+        "choices": [],
+        "claims": null
       }
     ]
   },
   "story": {
-    "momentParagraphs": [
+    "creatorOpeningParagraphs": [
       "In Turin, I tried to request my first Italian tax code.",
-      "When the office asked for my residence permit, I struggled to explain that this was my first tax-code application.",
+      "When the office asked for my residence permit, I struggled to explain that this was my first tax-code application."
+    ],
+    "creatorClosingParagraphs": [
       "I also had trouble finding a community that could help. I did not know about PISA, Politecnico's Indian Students Association in Torino.",
       "I built Primo Passo so the next student can rehearse that moment and leave with their next move."
     ],
     "demoStudentName": "Sam",
-    "demoStudentDescription": "Sam is a fictional sample student who has just arrived in Turin and wants a first tax code. You decide what is true for Sam.",
+    "demoStudentDescription": "Sam is fictional: newly arrived in Turin on a type D study visa, studying at PoliTO. You choose Sam's situation.",
+    "sceneLabel": "Illustrative scene inspired by my experience.",
     "momentReconstructionNote": "What follows is an authored reconstruction of the kind of moment I experienced, not a transcript. The office, the words and Sam are illustrative.",
     "momentStaffLine": "Permesso di soggiorno?",
     "momentStaffLineEnglish": "“Your residence permit?”",
     "momentTermIDs": [
-      "permesso",
-      "codice-fiscale",
-      "ricevuta"
+      "permesso"
     ],
-    "explainIntro": "What Sam can honestly say depends on what is true. “Not sure” is a valid answer.",
+    "explainIntro": "The card below shows what Sam can honestly say. “Not sure” is a valid answer.",
     "unsureAnswer": "I am not sure which document you mean. Could you write down its name?",
     "nextMoves": {
       "not-applied": {
         "action": "Start the permit kit alongside the tax-code request",
-        "reason": "Permit preparation does not wait for the tax code. PoliTO lists a tax-code copy only “if available” for a first permit application.",
+        "sourcedNote": "For a first permit application, PoliTO lists a tax-code copy only “if available”, so permit preparation does not have to wait for the tax code.",
+        "suggestion": "Ask the tax-code office which documents it needs while the kit is being prepared.",
         "taskID": "permit-prepare",
         "sourceIDs": [
           "polito-permits"
         ],
-        "supportQuestion": "Can I request my first tax code before I apply for my residence permit, and which office should I use?"
+        "supportQuestion": "Can I request a tax code before I apply for my residence permit, and which office should I use?"
       },
       "submitted": {
         "action": "Keep the post-office receipt with the passport",
-        "reason": "The receipt shows that Sam applied; it is not the permit itself. Staff decide which documents they need for the tax code, so bring both and ask which procedure applies.",
+        "sourcedNote": "PoliTO advises carrying the postal receipt and passport while waiting for the permit.",
+        "suggestion": "For the tax-code request, confirm the required documents with the office. These two documents are not presented here as a complete checklist.",
         "taskID": "tax-code",
         "sourceIDs": [
-          "ade-tin-foreign",
           "polito-permits"
         ],
-        "supportQuestion": "Is my post-office receipt enough for my first tax-code request, or do I need something else?"
+        "supportQuestion": "Is my post-office receipt enough for my tax-code request, or do I need something else?"
       },
       "issued": {
-        "action": "Ask which tax-code route applies with a permit",
-        "reason": "This guide is written for a first permit application, so its permit checklist does not apply to Sam. The Revenue Agency lists several tax-code routes; staff can say which one fits.",
+        "action": "Ask which tax-code route applies",
+        "sourcedNote": "The Revenue Agency lists several ways for foreign citizens to obtain a tax code; which one applies depends on the situation.",
+        "suggestion": "This app's permit checklist is written for a first application, so it does not apply to Sam. Show the permit and ask staff which route fits.",
         "taskID": "tax-code",
         "sourceIDs": [
           "ade-tin-foreign"
         ],
-        "supportQuestion": "I already have a residence permit. Which office should I use for my first tax code?"
+        "supportQuestion": "I already have a residence permit. Which office should I use for a tax code?"
       },
       "unsure": {
         "action": "Find out which paper Sam has",
-        "reason": "Compare Sam's papers with three things: the permit card, the application kit and the post-office receipt. If none matches, ask staff to write down the document's name.",
+        "sourcedNote": "PoliTO's permit page distinguishes the application kit, the postal receipt and the residence permit itself.",
+        "suggestion": "Compare Sam's papers with those three. If none matches, ask staff to write down the document's name.",
         "taskID": null,
         "sourceIDs": [
           "polito-permits"
@@ -1410,7 +1460,8 @@
       },
       "has-tax-code": {
         "action": "Use the tax code Sam already has",
-        "reason": "If you already have an officially assigned tax code, use it rather than applying for a new one. If it was lost or stolen, the Revenue Agency describes how to request a duplicate.",
+        "sourcedNote": "If the tax-code card or certificate is lost or stolen, the Revenue Agency describes how to request a duplicate.",
+        "suggestion": "Use the code Sam already has rather than applying again, and bring the document that shows it.",
         "taskID": "tax-code",
         "sourceIDs": [
           "ade-tin-foreign"

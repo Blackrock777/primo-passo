@@ -53,6 +53,14 @@ struct JourneyEngine: Sendable {
 
     // MARK: Route selection
 
+    /// The route for the whole situation: a confirmed issued permit means the first-application
+    /// guidance no longer applies, whatever the profile says.
+    static func route(for state: JourneyState) -> Route {
+        let r = route(for: state.profile)
+        if r == .supportedPilot, state.facts.permitIssued == true { return .outOfScope(.existingItalianPermit) }
+        return r
+    }
+
     static func route(for p: StudentProfile) -> Route {
         if let s = p.situation {
             switch s {
@@ -95,7 +103,7 @@ struct JourneyEngine: Sendable {
     // MARK: Next action
 
     func plan(state: JourneyState, clock: AppClock) -> NextActionPlan {
-        switch Self.route(for: state.profile) {
+        switch Self.route(for: state) {
         case .needsMoreInfo:
             return NextActionPlan(
                 primary: NextAction(kind: .completeProfile, title: "Tell us your situation",

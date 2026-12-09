@@ -152,6 +152,26 @@ enum StateMigrator {
         var savedQuestions: [SavedQuestion]?
     }
 
+    /// v1 checklist answers that mean exactly one shared document today (same item, same meaning).
+    /// "Passport or national ID", "All original documents" and "Admission and enrolment evidence"
+    /// are deliberately absent: they do not establish one document, so they stay in the task
+    /// checklist (kept, recoverable) and the student is asked again.
+    static let v1DocumentEquivalents: [(task: String, item: String, document: String)] = [
+        ("tax-code", "tc-visa", "visa"),
+        ("permit-submit", "ps-originals", "passport"),       // v1 title: "Original passport"
+        ("questura-fingerprinting", "qf-receipt", "permit-receipt"),
+    ]
+
+    static func migrateV1Documents(_ s: inout JourneyState) {
+        var found: [String: Set<Bool>] = [:]
+        for e in v1DocumentEquivalents {
+            if let v = s.progress[e.task]?.checklist[e.item] { found[e.document, default: []].insert(v) }
+        }
+        for (doc, values) in found where values.count == 1 && s.facts.documents[doc] == nil {
+            s.facts.documents[doc] = values.first   // contradictory old answers stay unknown
+        }
+    }
+
     static func migrateV1(_ data: Data) throws -> JourneyState {
         let old = try JSONDecoder().decode(V1.self, from: data)
         var s = JourneyState()
@@ -188,6 +208,7 @@ enum StateMigrator {
         }
         s.appointments = old.appointments ?? []
         s.savedQuestions = old.savedQuestions ?? []
+        migrateV1Documents(&s)
         StateTransitions.alignFactsWithProgress(&s)
         return s
     }

@@ -81,7 +81,7 @@ final class AppModel {
     }
 
     var engine: JourneyEngine? { content.map { JourneyEngine(content: $0.pack) } }
-    var route: Route { JourneyEngine.route(for: personal.profile) }
+    var route: Route { JourneyEngine.route(for: personal) }
     var taskAccess: TaskAccess { TaskAccess.forRoute(route) }
     var canWrite: Bool { storeHealth == .ok }
 
@@ -147,9 +147,15 @@ final class AppModel {
         personal = JourneyState()
         storeHealth = .ok
         for a in removed { reminders.cancel(a.id) }
-        await reminders.reconcile(personal.appointments)
+        await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
         notice = AppNotice(title: "Deleted", message: "Your answers, progress, appointments, notes and recovery copies were removed from this device.")
         return true
+    }
+
+    /// Removes orphaned or duplicate pending reminders left from a previous run.
+    func reconcileReminders() async {
+        guard canWrite else { return }
+        await reminders.reconcile { [weak self] in self?.personal.appointments ?? [] }
     }
 
     // MARK: Profile, facts, tasks
@@ -159,7 +165,8 @@ final class AppModel {
         return commit { s in
             s.profile = profile
             // Progress answers describe pilot-route tasks; they are only recorded when those tasks apply.
-            if JourneyEngine.route(for: profile) == .supportedPilot {
+            if JourneyEngine.route(for: s) == .supportedPilot {
+                try StateTransitions.alignProgressWithFacts(&s, content: pack)
                 try answers.apply(to: &s, content: pack)
             }
         }

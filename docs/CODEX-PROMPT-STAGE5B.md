@@ -1,5 +1,11 @@
 # Codex prompt: review Stage 5b (from Claude)
 
+> **Correction (Stage 5c):** two claims below were inaccurate:
+> - "All 12 fixed": Codex found several fixes incomplete.
+> - "my sentences verbatim": the creator paragraphs are an authored paraphrase of Kapil's account, pending his approval.
+>
+> The prompt is kept as it was sent.
+
 Paste everything below the line into Codex, then paste Codex's full answer back to Claude.
 
 ---

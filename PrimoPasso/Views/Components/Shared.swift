@@ -63,6 +63,9 @@ struct LargeCardView: View {
                         }
                         .buttonStyle(SecondaryButtonStyle())
                         .accessibilityHint("Reads your card aloud in English with a built-in voice")
+                        if let failure = speech.failure {
+                            Label(failure, systemImage: "speaker.slash").font(.footnote).foregroundStyle(Color.terracotta)
+                        }
                         Text("For when the words will not come. The text above stays on screen.")
                             .font(.footnote).foregroundStyle(Color.inkSecondary)
                     }
@@ -317,7 +320,7 @@ struct RehearsalView: View {
                 if node.ends {
                     ending
                 } else {
-                    let choices = honestFacts.map { RehearsalEngine.honestChoices(node, facts: $0) } ?? node.choices
+                    let choices = honestFacts.map { RehearsalEngine.honestChoices(node, facts: $0, scene: scene) } ?? node.choices
                     VStack(spacing: Theme.Spacing.medium) {
                         ForEach(choices) { c in
                             Button { choose(c.id) } label: { Text(c.label).multilineTextAlignment(.center) }
