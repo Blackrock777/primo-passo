@@ -129,6 +129,7 @@ struct TodayView: View {
                             Text("Confirm what is true, and the card writes the sentences for you.")
                                 .font(.subheadline).foregroundStyle(Color.inkSecondary)
                         }
+                        CounterBoardButton()
                         NavigationLink { PersonalRehearsalView() } label: {
                             Label("Rehearse the counter moment", systemImage: "theatermasks").frame(minHeight: 44, alignment: .leading)
                         }

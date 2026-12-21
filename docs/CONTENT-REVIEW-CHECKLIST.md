@@ -13,9 +13,20 @@ A source's `editorialStatus` becomes `reviewedByAuthor` only after **a person** 
 | asl-to-voluntary, asl-to-form | needsReview | Not re-read in this pass. |
 | pisa-constitution | needsReview | Not re-read in this pass. Still no verified contact channel. |
 
+## Follow-up on 2026-12-21
+
+These are comparisons by an AI assistant. The human review columns remain open.
+
+| Source | Finding |
+|---|---|
+| [National fee table](https://www.portaleimmigrazione.it/media/documentazione/Tabella_6_Costi.pdf) and [PoliTO](https://www.polito.it/en/education/international-students/practical-information/residence-permits-and-stay-requirements) | The €40 contribution is part of the €70.46 example. The national PDF separates production, contribution and postage. The app now avoids a universal total and points students to the Teaching Portal for a kit appointment. |
+| [ASL](https://www.aslcittaditorino.it/cittadini-che-richiedono-liscrizione-volontaria-al-servizio-sanitario-nazionale/) and [form](https://www.aslcittaditorino.it/wp-content/uploads/2024/04/allegato-1-Modulo-Iscrizione-volontaria.pdf) | The page supports the timing summary and the form lists the €700 category. Eligibility and personal circumstances still require confirmation. |
+| [PISA](https://www.polito.it/sites/default/files/2022-10/PISA_Atto%20costitutivo.pdf) | Pages 1–2 support the identity and purposes. The current contact remains unverified. |
+| [Buddy Programme](https://www.polito.it/en/education/services-and-life-at-politecnico/welcome-inclusion-and-support/buddy-programme) | The page lists first-year peer support and buddy@polito.it. Rehearsing a visit together is an app suggestion. |
+
 ## Every release
 - [ ] Re-open every URL in `content-en.json` → `sources`; update `researchDate` and set `editorialStatus` honestly
-- [ ] Resolve the Polizia vs PoliTO fee discrepancy before showing any fee
+- [ ] Recheck the fee example against the national table, including duration and exemptions
 - [ ] "8 working days" wording is still in both permit sources
 - [ ] PoliTO copy counts, A4, photos and "tax code if available" are unchanged
 - [ ] Desk emails and the address are still listed on the cited pages; no opening hours are embedded

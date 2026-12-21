@@ -17,7 +17,7 @@ without coaching?
 ## Setup
 - Real iPhone, airplane mode on, and the app freshly installed (or "Reset demo" tapped).
 - Note the device, text size and light/dark mode.
-- Start a stopwatch when they tap "Explore the story". **Stop it when the participant says they are done** (not when a screen appears). If they stop before "Back at the counter", record where.
+- Start a stopwatch when they tap "Try Sam’s story". **Stop it when the participant says they are done** (not when a screen appears). If they stop before "Back at the counter", record where.
 - **Two separate sessions per person if possible:** first a silent timed run, then a think-aloud walkthrough. Thinking aloud slows people down, so its times are not used.
 - Do not record faces or voices unless the person agrees in writing.
 
@@ -40,7 +40,7 @@ Do not explain the words, point to buttons or answer questions. If someone is st
    *Pass:* nothing was booked, submitted or approved. (Asked neutrally, so it doesn't suggest the answer.)
 
 ### Behavioural measures (observed, not self-reported)
-- In step 2, did they pick a permit answer and then look at what changed on the card?
+- In step 1, which paper did they tap? In step 2, did they try leaving the receipt at home? Can they explain why the application stays submitted?
 - In step 3, did they finish the exchange or skip it?
 - In step 4, did they read or save the question for a real person?
 
@@ -62,10 +62,16 @@ VoiceOver and the largest text sizes are evaluated in their own session, ideally
 - where focus lands after each answer;
 - whether the "Card now says" announcement makes sense.
 
+## Face-to-face test after the timed story
+
+Put the device between two people. Give only the person opposite the student a paper prompt (kit, receipt, permit or a fourth document). Ask the student to find out which paper the other person means without handing over the device. Swap sides. Record misidentifications and taps, whether the student needed to rotate the device, and whether the two people understood the question. Repeat with a narrow display and large text. Check the single-sided alternative with VoiceOver.
+
+Save one follow-up in personal mode. Confirm that it survives relaunch exactly once in Help, with no change to document possession, task status or staff instructions. Repeat in practice mode and confirm that nothing personal changed. Treat a mistaken claim of document possession or a leaked personal note as a release blocker.
+
 ## What to change afterwards
 - If 2 or more people fail the same question, change that step before the submission.
 - Report the times as you measured them, including the slow ones.
 - Record the results and any changes made in `docs/PROJECT-LOG.md`.
 
 ## Status
-**Not yet run.** Kapil runs it with real people; nobody has done it yet.
+**No participant results recorded yet.**

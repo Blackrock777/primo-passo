@@ -65,7 +65,7 @@ FIELD_POLICY = {
              "excluded": {"id": "identifier", "speaker": "used to route student lines to the honesty tests",
                           "choices": "student statements: honesty-tested (Stage6Rehearsal)", "claims": "honesty metadata",
                           "glossaryIDs": "links", "isEnd": "app structure"}},
-    "story": {"covered": {"nextMoves", "supportPeopleNote", "momentStaffLine", "momentStaffLineEnglish",
+    "story": {"covered": {"nextMoves", "supportPeopleNote", "momentStaffLine",
                           "bookendTitle", "bookendStaffLine", "bookendNote"},
               "excluded": {"creatorOpeningParagraphs": "Kapil's own account: he approves it, no source applies",
                            "creatorClosingParagraphs": "Kapil's own account: he approves it, no source applies",
@@ -187,7 +187,7 @@ def inventory(content: dict) -> list[dict]:
         if n["speaker"] != "student":   # staff and guide lines describe procedure; student lines are honesty-tested
             add(s[6], "authored scenario", f"rehearsal.nodes.{n['id']}.text", n["text"], [])
         add(s[6], "authored scenario", f"rehearsal.nodes.{n['id']}.note", n.get("note"), [])
-    for field in ("momentStaffLine", "momentStaffLineEnglish", "bookendTitle", "bookendStaffLine", "bookendNote"):
+    for field in ("momentStaffLine", "bookendTitle", "bookendStaffLine", "bookendNote"):
         add(s[6], "authored scenario", f"story.{field}", st.get(field), [])
 
     ids = [r["id"] for r in rows]

@@ -6,10 +6,10 @@ import UIKit
 extension Color {
     static let paper = Color(light: 0xF7F1E6, dark: 0x16181E)
     static let card = Color(light: 0xFFFCF6, dark: 0x22252E)
-    static let ink = Color(light: 0x1B2A4A, dark: 0xE4E9F5)
+    static let ink = Color(light: 0x162E3E, dark: 0xE4E9F5)
     static let inkSecondary = Color(light: 0x4A5876, dark: 0xA9B3C9)
-    static let sage = Color(light: 0x2F6B4C, dark: 0x86C9A2)
-    static let terracotta = Color(light: 0xA84B28, dark: 0xEE9A78)
+    static let sage = Color(light: 0x126251, dark: 0x86C9A2)
+    static let terracotta = Color(light: 0xA33C22, dark: 0xEE9A78)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
@@ -49,6 +49,8 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, Theme.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.paper)
@@ -63,6 +65,8 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, Theme.Spacing.small)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.ink)
@@ -87,7 +91,7 @@ struct StatusBadge: View {
 
 struct DemoLabel: View {
     var body: some View {
-        Label("Demo · fictional sample student", systemImage: "theatermasks")
+        Label("Practice with Sam · Fictional student", systemImage: "theatermasks")
             .font(.caption).bold()
             .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "contentVersion": "2026.12.09-stage6",
+  "contentVersion": "2026.12.21-counter",
   "locale": "en",
   "researchDate": "2026-12-08",
   "sources": [
@@ -50,8 +50,8 @@
       "issuer": "ASL Città di Torino",
       "url": "https://www.aslcittaditorino.it/cittadini-che-richiedono-liscrizione-volontaria-al-servizio-sanitario-nazionale/",
       "scope": "Turin — ASL Città di Torino",
-      "researchDate": "2026-12-08",
-      "editorialStatus": "needsReview",
+      "researchDate": "2026-12-21",
+      "editorialStatus": "checkedByAssistant",
       "note": null
     },
     {
@@ -60,8 +60,8 @@
       "issuer": "ASL Città di Torino",
       "url": "https://www.aslcittaditorino.it/wp-content/uploads/2024/04/allegato-1-Modulo-Iscrizione-volontaria.pdf",
       "scope": "Turin — ASL Città di Torino",
-      "researchDate": "2026-12-08",
-      "editorialStatus": "needsReview",
+      "researchDate": "2026-12-21",
+      "editorialStatus": "checkedByAssistant",
       "note": "The €700 student/religious category amount needs confirmation for each person's circumstances."
     },
     {
@@ -80,16 +80,36 @@
       "issuer": "Hosted by Politecnico di Torino",
       "url": "https://www.polito.it/sites/default/files/2022-10/PISA_Atto%20costitutivo.pdf",
       "scope": "Politecnico di Torino student association",
-      "researchDate": "2026-12-08",
-      "editorialStatus": "needsReview",
+      "researchDate": "2026-12-21",
+      "editorialStatus": "checkedByAssistant",
       "note": "Establishes the association's identity and purpose only. It is not a partnership with this app or a current contact channel."
+    },
+    {
+      "id": "polito-buddy",
+      "title": "Buddy programme",
+      "issuer": "Politecnico di Torino",
+      "url": "https://www.polito.it/en/education/services-and-life-at-politecnico/welcome-inclusion-and-support/buddy-programme",
+      "scope": "PoliTO first-year students",
+      "researchDate": "2026-12-21",
+      "editorialStatus": "checkedByAssistant",
+      "note": "Check your university inbox for a message from a buddy."
+    },
+    {
+      "id": "permit-costs",
+      "title": "Residence permit fees, table 6",
+      "issuer": "Portale Immigrazione",
+      "url": "https://www.portaleimmigrazione.it/media/documentazione/Tabella_6_Costi.pdf",
+      "scope": "Italy — examples by permit duration and category",
+      "researchDate": "2026-12-21",
+      "editorialStatus": "checkedByAssistant",
+      "note": "Check the fee for your own circumstances with the desk."
     }
   ],
   "glossary": [
     {
       "id": "permesso",
       "term": "Residence permit (permesso di soggiorno)",
-      "plain": "The card that shows you may stay in Italy. For a first application, you receive it later — after you apply and attend fingerprinting.",
+      "plain": "The card that shows you may stay in Italy. For a first application, the card comes after fingerprinting if the application is approved.",
       "detail": "Applying and holding the permit are different stages. Say only the stage that is true for you.",
       "sourceIDs": [
         "polito-permits"
@@ -107,7 +127,7 @@
     {
       "id": "ricevuta",
       "term": "Receipt (ricevuta)",
-      "plain": "The paper you keep after handing in the permit kit. It shows that you applied. It is not the permit itself.",
+      "plain": "The post office gives you this paper when you submit the kit. It shows you applied. It doesn’t mean a permit has been issued.",
       "detail": "Keep it safe and bring it to later appointments.",
       "sourceIDs": [
         "polito-permits"
@@ -370,7 +390,7 @@
           "poliToOnly": null
         },
         {
-          "text": "PoliTO students: the Immigration Desk offers free help with the kit by appointment, booked through the Teaching Portal or by email.",
+          "text": "PoliTO students can book free kit assistance at the Immigration Desk through the Teaching Portal.",
           "poliToOnly": true
         },
         {
@@ -384,10 +404,11 @@
       ],
       "whatToSay": "\"I am preparing my first residence-permit application. Could you check whether my kit is complete?\"",
       "whatHappensNext": "When the kit is ready, hand it in at a Sportello Amico post-office counter.",
-      "costNote": "PoliTO lists these fees for a first permit: postal fee €30.00, electronic residence permit €70.46 and a €16 revenue stamp — €116.46 together. Photos, copies, insurance and any other costs are extra. Confirm the amounts on the payment slip you are given.",
+      "costNote": "PoliTO’s example includes €30 for postage, a €16 stamp and a €70.46 payment slip. In the national fee table, that slip already includes €30.46 for the card and a €40 contribution. The contribution varies by permit duration and circumstances. Ask the desk to confirm your amount before paying.",
       "sourceIDs": [
         "polito-permits",
-        "polizia-permit"
+        "polizia-permit",
+        "permit-costs"
       ],
       "resourceIDs": [
         "polito-immigration-desk",
@@ -646,9 +667,11 @@
       "costNote": null,
       "sourceIDs": [
         "pisa-constitution",
-        "polito-permits"
+        "polito-permits",
+        "polito-buddy"
       ],
       "resourceIDs": [
+        "polito-buddy",
         "pisa",
         "polito-immigration-desk"
       ],
@@ -656,6 +679,38 @@
     }
   ],
   "resources": [
+    {
+      "id": "polito-buddy",
+      "name": "PoliTO Buddy Programme",
+      "kind": "community",
+      "summary": "First year at PoliTO? A student further along in their degree can help you settle in and get to know Turin.",
+      "whyItHelps": "Ask a buddy to rehearse an office visit with you. Confirm official requirements with the office.",
+      "offers": [
+        "Peer mentoring",
+        "Campus life",
+        "Italian culture"
+      ],
+      "provenance": "official",
+      "contactVerification": "listedOnOfficialPage",
+      "contactNote": "Check your university inbox for a buddy’s message. Use this address to ask about the programme or find your buddy.",
+      "contacts": [
+        {
+          "label": "Programme email",
+          "value": "buddy@polito.it",
+          "kind": "email",
+          "sourceID": "polito-buddy"
+        }
+      ],
+      "sourceIDs": [
+        "polito-buddy"
+      ],
+      "poliToOnly": true,
+      "suggestedQuestions": [
+        "Could we practise my first office visit together?",
+        "Where could I meet other students in Turin this week?",
+        "What surprised you most about studying in Italy?"
+      ]
+    },
     {
       "id": "pisa",
       "name": "PISA — Politecnico's Indian Students Association in Torino",
@@ -956,12 +1011,17 @@
         "pisa",
         "association",
         "help",
-        "indian"
+        "indian",
+        "buddy",
+        "mentor",
+        "lonely",
+        "meet people"
       ],
       "taskIDs": [
         "community"
       ],
       "resourceIDs": [
+        "polito-buddy",
         "pisa",
         "polito-immigration-desk"
       ]
@@ -1086,7 +1146,7 @@
       {
         "id": "start",
         "speaker": "staff",
-        "text": "To request a tax code, we need to check your documents. Do you have your residence permit?",
+        "text": "Let’s check your documents. Do you have your residence permit?",
         "note": null,
         "glossaryIDs": [
           "permesso"
@@ -1407,15 +1467,14 @@
       "I built Primo Passo so the next student can rehearse that moment and leave with their next move."
     ],
     "demoStudentName": "Sam",
-    "demoStudentDescription": "Sam is a fictional student new to Turin: type D study visa, studying at PoliTO. Choose Sam's situation and help Sam explain it.",
+    "demoStudentDescription": "Sam is new to Turin and studies at PoliTO on a type D study visa.",
     "sceneLabel": "Illustrative scene inspired by my experience.",
     "momentReconstructionNote": "The dialogue and Sam are fictional. It is not a transcript, and real offices may ask different questions.",
-    "momentStaffLine": "Permesso di soggiorno?",
-    "momentStaffLineEnglish": "“Your residence permit?”",
+    "momentStaffLine": "May I see your residence permit?",
     "momentTermIDs": [
       "permesso"
     ],
-    "explainIntro": "The card below shows what Sam can honestly say. “Not sure” is a valid answer.",
+    "explainIntro": "Change a detail to see which words Sam can use.",
     "unsureAnswer": "I am not sure which document you mean. Could you write down its name?",
     "nextMoves": {
       "not-applied": {
@@ -1437,6 +1496,16 @@
           "polito-permits"
         ],
         "supportQuestion": "Is my post-office receipt enough for my tax-code request, or do I need something else?"
+      },
+      "receipt-away": {
+        "action": "Ask what to bring back",
+        "sourcedNote": "PoliTO advises carrying the postal receipt and passport while waiting for the permit.",
+        "suggestion": "Sam left the receipt at home. Ask staff to write down what they need before making another trip.",
+        "taskID": "tax-code",
+        "sourceIDs": [
+          "polito-permits"
+        ],
+        "supportQuestion": "I applied for my permit but left the receipt at home. What should I bring back for the tax-code request?"
       },
       "issued": {
         "action": "Ask which tax-code route applies",
@@ -1469,7 +1538,7 @@
         "supportQuestion": "I already have a tax code. Which permit steps do I still need?"
       }
     },
-    "supportPeopleNote": "Ask someone who has done this before — a university desk, or a student association such as PISA.",
+    "supportPeopleNote": "For official requirements, ask the university desk. For practice, Sam could ask a PoliTO buddy or a student association such as PISA.",
     "bookendTitle": "Same counter. This time, Sam can explain.",
     "bookendStaffLine": "Let me check which procedure applies to you.",
     "bookendNote": "Staff still decide what happens next. Nothing here was submitted, approved or booked — this was preparation."

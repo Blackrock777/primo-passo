@@ -1,23 +1,36 @@
-# Primo Passo — Your first steps in Italy
+# Primo Passo
 
-**Rehearse the moment. Leave with your next move.**
+**You ask for a tax code. They ask for a residence permit. You have a receipt. What do you say?**
 
-An offline SwiftUI app that helps a newly arrived international student in Turin understand their next step, prepare documents and a clear explanation for an office visit, remember appointments, and find people who can help.
+An offline SwiftUI app for international students in Turin. Rehearse the visit as Sam, prepare a situation card, or put one phone between two people and point to a document together.
 
-Swift Student Challenge 2027 project (in progress). English-only challenge edition.
+![The Turin tram by day and night, three papers and the two opposing views of the document board](docs/screenshots/counter/preview.png)
 
-## Requirements
-- Xcode 27.2 (verified locally, iOS 27.2 SDK, Swift 6.4.2). Apple's 2027 rules require Xcode 27 / Swift Playground 4.7 or later. Re-check before packaging.
-- Deployment target: iOS/iPadOS 26.0 (the minimum OS the app runs on; separate from the Xcode version used to build it).
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) to regenerate the project from `project.yml`.
+*SwiftUI component render on macOS, with the tram at its final position. The upper board faces the person across the desk.*
+
+## Try it in airplane mode
+
+1. Choose **Try Sam’s story**. Tap the kit, receipt or card to see what the post office returned.
+2. Open the folder. Leave the receipt at home. See which sentence disappears and which facts still hold.
+3. Rehearse the conversation. Ask for the next step in writing and save the practice question.
+4. Choose **Try face to face**. Lay the device flat and tap a picture from either side. The two views share a selection. Closing the story leaves your own records untouched.
+5. For a real visit, choose **Point to a document** on the home screen or Today. Use **Something else** when no picture fits. Only an explicit save adds a question to Help. No photo, document number, microphone, login or connection is needed.
 
 ## Build and test
+
+Open `PrimoPasso.xcodeproj` in Xcode 27 or later. The deployment target is iOS/iPadOS 26. The shared scheme and project are checked in. XcodeGen is only needed after changing the file list or project settings.
+
 ```sh
 xcodegen generate
 xcodebuild -project PrimoPasso.xcodeproj -scheme PrimoPasso \
   -destination 'platform=iOS Simulator,name=iPhone 17' test
+python3 -B -I tools/test_source_review.py
+python3 tools/package_challenge.py
 ```
-Debug-only launch arguments: `-demoChapter N` (0–5) opens the story at a chapter with sample answers; `-openJourney` opens the tabs.
+
+The last command packages the local Xcode project, sources, tests, resources and AI log into `build/PrimoPasso.zip` for offline rehearsal. Review the archive before submitting. Use `-demoChapter N` (0–4), `-demoBranch receiptAway`, `-openJourney` or `-tab N` in Debug.
+
+Read the [review, research and development plan](docs/COUNTER-REVIEW.md), [usability protocol](docs/USABILITY-TEST.md) and [AI assistance log](docs/AI-ASSISTANCE-LOG.md). The app provides preparation and questions. Check requirements with the responsible office. Sending an email or booking an appointment is separate and needs a connection.
 
 ## Architecture
 | Piece | File | Role |
@@ -30,24 +43,10 @@ Debug-only launch arguments: `-demoChapter N` (0–5) opens the story at a chapt
 | ReminderService | `Services/ReminderService.swift` | Notification scheduling behind an injectable `NotificationScheduler`; deterministic IDs |
 | WorryRouter | `Services/WorryRouter.swift` + `OnDeviceWorryClassifier.swift` | "What's worrying you?": the on-device Foundation Models picks one bundled topic ID; keyword fallback; never shows generated text |
 | SpeechService | `Services/SpeechService.swift` | Reads the large card aloud with a built-in English voice (offline) |
-| CounterScene | `Views/Components/CounterScene.swift` | Original Canvas illustration used for the opening scene and closing bookend |
+| CounterExchange | `Models/CounterPaper.swift` | Ephemeral read-back and optional follow-up. No write path to situation facts. |
+| AcrossTheDesk | `Views/Components/AcrossTheDesk.swift` | A pair of opposing SwiftUI views sharing one binding. Each can scroll independently. |
+| TurinPostcard | `Views/Components/TurinPostcard.swift` | Original SwiftUI drawing with day and night palettes and Reduce Motion support. |
 | RomeTime | `Models/RomeTime.swift` | Europe/Rome calendar maths and an injectable clock |
 | DemoSession | `App/DemoSession.swift` | The 3-minute story. Runs in memory with its own store and never touches personal state |
 
 Editorial content (`Resources/content-en.json`) is kept separate from user state (`JourneyState`).
-
-See `docs/` for stage notes, the AI-assistance log and the content-review checklist.
-
-## Stage 4 highlights
-- The story opens **at the counter**: tap "permesso", "codice fiscale" and "ricevuta" to decode them, then read why I built this.
-- It closes at **the same counter**, with the student holding their card.
-- Help has **"What's worrying you?"**: Apple's on-device model (when available) picks one of the app's own topics, with a keyword fallback. Everything stays on the phone.
-- The large card can **speak** with a built-in voice.
-
-See `docs/STAGES.md` and `docs/RESEARCH-WINNERS.md`.
-
-## Design (Stage 5a)
-- Built with the **swiftui-pro** (Paul Hudson) and **liquid-glass** agent skills as review guides.
-- Glass only on floating controls; paper cards stay solid. Shared `Theme.Spacing` / `Theme.Radius`.
-- App icon: a student on the first step of a staircase. Regenerate with `swift tools/make-icon.swift <out.png>`.
-- Debug screenshot flags: `-demoChapter N`, `-openJourney`, `-tab N`.
