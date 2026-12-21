@@ -7,6 +7,7 @@ enum DemoBranch: String, CaseIterable, Sendable {
     case hasTaxCode = "has-tax-code"
     case issued
     case submitted
+    case receiptAway = "receipt-away"
     case notApplied = "not-applied"
     case unsure
 
@@ -15,7 +16,9 @@ enum DemoBranch: String, CaseIterable, Sendable {
     static func from(_ facts: SituationFacts, hasAssignedCode: Bool = false) -> DemoBranch {
         if hasAssignedCode && facts.firstTaxCodeRequest == false { return .hasTaxCode }
         if facts.permitIssued == true { return .issued }
-        if facts.permitApplicationSubmitted == true { return .submitted }
+        if facts.permitApplicationSubmitted == true {
+            return facts.documents["permit-receipt"] == false ? .receiptAway : .submitted
+        }
         if facts.permitApplicationSubmitted == false { return .notApplied }
         return .unsure
     }
@@ -31,19 +34,19 @@ final class DemoSession {
 
         var title: String {
             switch self {
-            case .encounter: "At the counter"
-            case .explain: "Find Sam's explanation"
-            case .rehearse: "Rehearse the answer"
-            case .nextMove: "Leave with the next move"
+            case .encounter: "Which paper is it?"
+            case .explain: "Inside Sam’s folder"
+            case .rehearse: "Take Sam’s place"
+            case .nextMove: "Before you leave"
             case .close: "Back at the counter"
             }
         }
         /// What the main button does next. Named, so "Continue" never hides what happens.
         var forwardLabel: String {
             switch self {
-            case .encounter: "Help Sam answer"
-            case .explain: "Rehearse with this card"
-            case .rehearse: "See Sam's next move"
+            case .encounter: "Open Sam’s folder"
+            case .explain: "Try the conversation"
+            case .rehearse: "Sam’s next move"
             case .nextMove: "Back to the counter"
             case .close: "Start my journey"
             }
@@ -65,7 +68,7 @@ final class DemoSession {
 
     /// The permit question. Each answer is one authored situation; "Not sure" confirms nothing.
     enum PermitAnswer: CaseIterable, Sendable {
-        case notApplied, appliedWithReceipt, hasPermit, notSure
+        case notApplied, appliedWithReceipt, receiptAway, hasPermit, notSure
     }
 
     let content: ContentPack
@@ -73,6 +76,7 @@ final class DemoSession {
     let store: StateStore
 
     var chapter: Chapter = .encounter
+    var inspectedPaper: CounterPaper?
     private(set) var state: JourneyState
     private(set) var rehearsal: RehearsalState
     private var answeredTaxCode = false
@@ -102,7 +106,7 @@ final class DemoSession {
 
     var name: String { content.story.demoStudentName }
 
-    /// All facts, for the optional "More details" form. Changes go through the same transitions as personal mode.
+    /// All facts in the sample folder. Changes go through the same transitions as personal mode.
     var facts: SituationFacts {
         get { state.facts }
         set { update { $0 = newValue } }
@@ -112,11 +116,11 @@ final class DemoSession {
 
     // MARK: Find the explanation
 
-    /// Read back from the facts, so an edit in "More details" is reflected in the selected answer.
+    /// Read back from the facts, so an edit is reflected in the selected answer.
     var taxCodeAnswer: TaxCodeAnswer? {
         switch state.facts.firstTaxCodeRequest {
         case true?: .firstRequest
-        case false?: hasAssignedCode ? .alreadyHasOne : nil   // "No" from More details is not "has a code"
+        case false?: hasAssignedCode ? .alreadyHasOne : nil   // "No" alone is not "has a code"
         case nil: answeredTaxCode ? .notSure : nil
         }
     }
@@ -124,7 +128,9 @@ final class DemoSession {
     var permitAnswer: PermitAnswer? {
         let f = state.facts, receipt = f.documents["permit-receipt"]
         if f.permitIssued == true { return .hasPermit }
-        if f.permitApplicationSubmitted == true && f.permitIssued == false && receipt == true { return .appliedWithReceipt }
+        if f.permitApplicationSubmitted == true, f.permitIssued == false, let receipt {
+            return receipt ? .appliedWithReceipt : .receiptAway
+        }
         if f.permitApplicationSubmitted == false && receipt != true { return .notApplied }
         if f.permitApplicationSubmitted == nil && f.permitIssued == nil && answeredPermit { return .notSure }
         return nil
@@ -144,8 +150,10 @@ final class DemoSession {
             switch answer {
             case .notApplied:
                 f.permitApplicationSubmitted = false; f.permitIssued = nil; f.documents["permit-receipt"] = nil
-            case .appliedWithReceipt:
-                f.permitApplicationSubmitted = true; f.permitIssued = false; f.documents["permit-receipt"] = true
+            case .appliedWithReceipt, .receiptAway:
+                f.permitApplicationSubmitted = true
+                f.permitIssued = false
+                f.documents["permit-receipt"] = answer == .appliedWithReceipt
             case .hasPermit:
                 f.permitApplicationSubmitted = nil; f.permitIssued = true; f.documents["permit-receipt"] = nil
             case .notSure:
@@ -192,7 +200,7 @@ final class DemoSession {
     var branch: DemoBranch { DemoBranch.from(state.facts, hasAssignedCode: hasAssignedCode) }
     var move: DemoMove? { content.story.nextMoves[branch.rawValue] }
 
-    /// The card sentences that answer "Permesso di soggiorno?", chosen by meaning.
+    /// The card sentences that answer the staff question, chosen by meaning.
     /// With nothing confirmed about the permit, the honest answer is a question.
     var permitAnswerSentences: [CardSentence] {
         let card = phraseCard
@@ -219,11 +227,20 @@ final class DemoSession {
     // MARK: Navigation
 
     func go(to c: Chapter) { chapter = c }
-    func advance() { if let n = Chapter(rawValue: chapter.rawValue + 1) { go(to: n) } }
+    func advance() {
+        // The illustration is an exploration, never evidence. Seed the stated scenario
+        // once, and preserve explicit edits (including “Not sure”) on a round trip.
+        if chapter == .encounter, taxCodeAnswer == nil, permitAnswer == nil {
+            answerTaxCode(.firstRequest)
+            answerPermit(.appliedWithReceipt)
+        }
+        if let n = Chapter(rawValue: chapter.rawValue + 1) { go(to: n) }
+    }
     func back() { if let p = Chapter(rawValue: chapter.rawValue - 1) { go(to: p) } }
 
     func reset() {
         chapter = .encounter
+        inspectedPaper = nil
         state = DemoSession.initialState(clock: clock)
         rehearsal = RehearsalEngine.start(content.rehearsal)
         answeredTaxCode = false

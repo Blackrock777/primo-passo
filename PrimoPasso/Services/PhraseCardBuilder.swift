@@ -129,11 +129,24 @@ enum RehearsalEngine {
             if !n.ends && n.choices.isEmpty { problems.append("rehearsal node \(n.id) is a dead end") }
             for c in n.choices where scene.node(c.next) == nil { problems.append("rehearsal \(n.id) -> missing node \(c.next)") }
         }
-        var seen: Set<String> = [], stack = [scene.startNodeID]
-        while let id = stack.popLast() {
-            guard seen.insert(id).inserted, let n = scene.node(id) else { continue }
-            stack.append(contentsOf: n.choices.map(\.next))
+        // A visited set alone misses a back edge. Even a cycle with an exit
+        // allows an unbounded rehearsal and an ever-growing undo history.
+        var seen = Set<String>()
+        var visiting = Set<String>()
+        func walk(_ id: String) {
+            if visiting.contains(id) {
+                problems.append("rehearsal cycle at \(id)")
+                return
+            }
+            guard seen.insert(id).inserted, let node = scene.node(id) else { return }
+            if node.ends, !node.choices.isEmpty {
+                problems.append("rehearsal end \(id) has choices")
+            }
+            visiting.insert(id)
+            for choice in node.choices { walk(choice.next) }
+            visiting.remove(id)
         }
+        walk(scene.startNodeID)
         for n in scene.nodes where !seen.contains(n.id) { problems.append("rehearsal node \(n.id) unreachable") }
         return problems
     }

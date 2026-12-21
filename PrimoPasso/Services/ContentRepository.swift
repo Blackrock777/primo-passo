@@ -49,6 +49,9 @@ struct ContentRepository: Sendable {
         dupes(p.glossary.map(\.id), "glossary")
         dupes(p.phrases.documents.map(\.id), "document")
         dupes(p.rehearsal.nodes.map(\.id), "rehearsal node")
+        for node in p.rehearsal.nodes {
+            dupes(node.choices.map(\.id), "choice in \(node.id)")
+        }
         dupes(p.tasks.flatMap { $0.whatToBring.map(\.id) }, "checklist item")
 
         func check(_ ids: [String], in valid: Set<String>, _ owner: String, _ kind: String) {
@@ -79,6 +82,7 @@ struct ContentRepository: Sendable {
         problems += RehearsalEngine.problems(in: p.rehearsal)
         check(JourneyEngine.pilotOrder, in: taskIDs, "pilot order", "task")
         check(p.story.momentTermIDs, in: glossaryIDs, "story moment", "glossary")
+        check(CounterPaper.allCases.map(\.id), in: glossaryIDs, "document board", "glossary")
         for src in p.sources where src.editorialStatus == .reviewedByAuthor && src.humanCheckedOn == nil {
             problems.append("source \(src.id) is marked checked by a person but has no humanCheckedOn date")
         }

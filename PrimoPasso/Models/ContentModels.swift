@@ -254,7 +254,6 @@ struct StoryContent: Codable, Hashable, Sendable {
     let sceneLabel: String
     let momentReconstructionNote: String
     let momentStaffLine: String
-    let momentStaffLineEnglish: String
     let momentTermIDs: [String]
     let explainIntro: String
     /// What the student can honestly say when the permit question is unanswered.
