@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The three-minute story: one counter encounter, start to finish.
-/// Identify a paper, change one fact, rehearse, choose a next move, then face the other person.
+/// Identify a paper, change one fact, rehearse, compare versions, then leave with a question.
 struct StoryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,17 +73,16 @@ struct StoryView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-            DemoLabel()
-            HStack(spacing: Theme.Spacing.small) {
-                ForEach(DemoSession.Chapter.allCases, id: \.self) { stop in
-                    Capsule()
-                        .fill(stop.rawValue <= session.chapter.rawValue ? Color.sage : Color.ink.opacity(0.14))
-                        .frame(height: 5)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.regular) {
+                    DemoLabel()
+                    TramRoute(chapter: session.chapter).frame(minWidth: 130)
                 }
-                Text("\(session.chapter.rawValue + 1) / \(chapterCount)")
-                    .font(.caption.monospacedDigit().bold()).foregroundStyle(Color.inkSecondary)
+                VStack(alignment: .leading) {
+                    DemoLabel()
+                    TramRoute(chapter: session.chapter)
+                }
             }
-            .accessibilityHidden(true)
             Text(session.chapter.title)
                 .font(.system(.title, design: .serif, weight: .bold))
                 .accessibilityLabel("Step \(session.chapter.rawValue + 1) of \(chapterCount): \(session.chapter.title)")
@@ -97,17 +96,32 @@ struct StoryView: View {
         case .encounter: EncounterChapter(session: session)
         case .explain: ExplainChapter(session: session)
         case .rehearse: RehearseChapter(session: session)
-        case .nextMove: NextMoveChapter(session: session)
+        case .check: PracticeCheck(session: session)
         case .close: CloseChapter(session: session)
         }
     }
 
     // MARK: Controls
 
-    private var followsRehearsal: Bool { session.chapter == .rehearse && !session.rehearsalEnded }
+    private var skipLabel: String? {
+        if session.chapter == .rehearse && !session.rehearsalEnded { return "Skip conversation" }
+        if session.chapter == .check && session.practice.result?.packingNote == nil { return "Skip comparison" }
+        return nil
+    }
+
+    private var nextLabel: String {
+        if session.chapter == .encounter && session.inspectedPaper != .receipt { return "Show me which paper" }
+        return session.chapter.forwardLabel
+    }
 
     private func forward() {
-        if session.chapter == .close { model.startJourney() } else { move { session.advance() } }
+        if session.chapter == .encounter && session.inspectedPaper != .receipt {
+            session.inspectedPaper = .receipt
+        } else if session.chapter == .close {
+            model.startJourney()
+        } else {
+            move { session.advance() }
+        }
     }
 
     private var footer: some View {
@@ -118,26 +132,26 @@ struct StoryView: View {
                 if session.chapter != .encounter {
                     Button { move { session.back() } } label: {
                         Label("Back", systemImage: "chevron.left")
-                            .frame(minHeight: 44)
+                            .frame(minHeight: 30)
                     }
                     .labelStyle(.iconOnly)
                     .accessibilityLabel("Back")
                     .buttonStyle(.glass)
                     .foregroundStyle(Color.ink)
                 }
-                if followsRehearsal {
+                if let skipLabel {
                     // While the exchange is under way, its own choices are the main action. Skipping stays possible.
                     Button(action: forward) {
-                        Label("Skip practice", systemImage: "forward")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                        Label(skipLabel, systemImage: "forward")
+                            .frame(maxWidth: .infinity, minHeight: 30)
                     }
                     .buttonStyle(.glass)
                     .foregroundStyle(Color.ink)
                 } else {
                     Button(action: forward) {
-                        Label(session.chapter.forwardLabel,
+                        Label(nextLabel,
                               systemImage: session.chapter == .close ? "figure.walk" : "chevron.right")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: 30)
                             .foregroundStyle(Color.paper)
                     }
                     .buttonStyle(.glassProminent)
@@ -156,12 +170,12 @@ struct StoryView: View {
     /// Accessibility text sizes: full-width, wrapping content-layer buttons at the end of the page.
     private var inlineControls: some View {
         VStack(spacing: Theme.Spacing.medium) {
-            if followsRehearsal {
-                Button(action: forward) { Text("Skip practice").multilineTextAlignment(.center) }
+            if let skipLabel {
+                Button(action: forward) { Text(skipLabel).multilineTextAlignment(.center) }
                     .buttonStyle(SecondaryButtonStyle())
             } else {
                 Button(action: forward) {
-                    Text(session.chapter.forwardLabel).multilineTextAlignment(.center)
+                    Text(nextLabel).multilineTextAlignment(.center)
                 }
                 .buttonStyle(PrimaryButtonStyle(tint: session.chapter == .close ? .sage : .ink))
             }
@@ -185,14 +199,14 @@ private struct EncounterChapter: View {
         let story = session.content.story
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
             SpeechBubble(speaker: "Tax office · Turin", text: story.momentStaffLine)
-            Text("Sam came for a first tax code. Yesterday, Sam mailed the permit kit and got a piece of paper back. The permit hasn’t arrived.")
-            Text("Tap what the post office gave Sam.")
+            Text("Sam needs a first tax code. The permit kit went in yesterday. The card hasn’t arrived.")
+            Text("Which paper shows Sam applied?")
                 .font(.headline)
             PaperPicker(selected: session.inspectedPaper) { session.inspectedPaper = $0 }
-            if let paper = session.inspectedPaper, let term = session.content.term(paper.id) {
+            if let paper = session.inspectedPaper {
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                     Text(paper.storyClue).font(.headline).foregroundStyle(Color.sage)
-                    Text(term.plain).font(.subheadline)
+                    if paper == .receipt { Text("It doesn’t mean the permit was issued.").font(.subheadline) }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -223,14 +237,13 @@ private struct ExplainChapter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-            Text(session.content.story.demoStudentDescription)
-                .foregroundStyle(Color.inkSecondary)
             if session.permitAnswer == .appliedWithReceipt || session.permitAnswer == .receiptAway {
                 ReceiptExperiment(session: session)
             }
             CardPreview(session: session) { fullCard = true }
             DisclosureGroup("Try a different situation", isExpanded: $editing) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+                    Text(session.content.story.demoStudentDescription).font(.subheadline)
                     Text(session.content.story.explainIntro).font(.subheadline)
                     QuestionCard(number: 1, question: "First tax-code request?") {
                         ChoiceList(options: DemoSession.TaxCodeAnswer.allCases.map { ($0, label($0)) },
@@ -297,15 +310,13 @@ private struct ReceiptExperiment: View {
     var body: some View {
         let away = session.permitAnswer == .receiptAway
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-            Text("Sam applied and is waiting. Where’s the receipt?").font(.headline)
-            ChoiceList(options: [(DemoSession.PermitAnswer.appliedWithReceipt, "In Sam’s bag"),
-                                 (.receiptAway, "Left at home")],
-                       selection: session.permitAnswer, label: "Receipt location") { answer in
+            Text("Where’s the postal receipt?").font(.headline)
+            ReceiptLocationPicker(away: away) { answer in
                 guard answer != session.permitAnswer else { return }
                 withAnimation(reduceMotion ? nil : .snappy) { session.answerPermit(answer) }
             }
-            Label(away ? "Sam can still say “I applied.” Only the line about carrying the receipt disappears."
-                       : "Try leaving it at home. Watch which sentence changes.",
+            Label(away ? "Sam applied. Only the line about carrying the receipt drops out."
+                       : "Try leaving it at home. Which line changes?",
                   systemImage: away ? "house" : "bag")
                 .font(.subheadline).foregroundStyle(Color.inkSecondary)
         }
@@ -382,97 +393,6 @@ private struct RehearseChapter: View {
                           restart: { session.restartRehearsal() },
                           applyFacts: {})
             Text(scene.disclaimer).font(.footnote).foregroundStyle(Color.inkSecondary)
-        }
-    }
-}
-
-// MARK: - 4. Leave with the next move (~35 s)
-
-private struct NextMoveChapter: View {
-    let session: DemoSession
-    @State private var showWhy = false
-
-    var body: some View {
-        let story = session.content.story
-        let sentences = session.permitAnswerSentences
-        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-            NotebookCard {
-                Text("When staff ask “\(story.momentStaffLine)”").font(.headline).foregroundStyle(Color.sage)
-                Text(session.permitAnswerText).font(.title3)
-                if sentences.isEmpty {
-                    Text("Nothing about the permit is confirmed, so the honest answer is a question.")
-                        .font(.footnote).foregroundStyle(Color.inkSecondary)
-                } else {
-                    Button(showWhy ? "Hide why" : "Why this sentence?") { showWhy.toggle() }
-                        .font(.subheadline).bold().frame(minHeight: 44)
-                    if showWhy {
-                        ForEach(sentences) { s in
-                            Label(s.because, systemImage: "info.circle")
-                                .font(.footnote).foregroundStyle(Color.inkSecondary)
-                        }
-                    }
-                }
-            }
-            if let move = session.move {
-                NotebookCard {
-                    Label("Next move", systemImage: "arrow.right.circle.fill").font(.headline).foregroundStyle(Color.sage)
-                    Text(move.action).font(.title3).bold()
-                    Label("Primo Passo suggests", systemImage: "lightbulb").font(.subheadline.bold())
-                    Text(move.suggestion)
-                    DisclosureGroup("Why this step?") {
-                        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                            Text(move.sourcedNote)
-                            ForEach(move.sourceIDs.compactMap(session.content.source)) { source in
-                                SourceRow(source: source)
-                            }
-                        }
-                        .padding(.top, Theme.Spacing.small)
-                    }
-                    .frame(minHeight: 44)
-                }
-                NotebookCard {
-                    Label("A question for a real person", systemImage: "person.2").font(.headline).foregroundStyle(Color.sage)
-                    Text("“\(move.supportQuestion)”").font(.title3)
-                    Text(story.supportPeopleNote).font(.subheadline).foregroundStyle(Color.inkSecondary)
-                    Button { session.saveSupportQuestion() } label: {
-                        Label(session.supportQuestionSaved ? "Saved to \(session.name)'s questions" : "Save this question",
-                              systemImage: session.supportQuestionSaved ? "bookmark.fill" : "bookmark")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(session.supportQuestionSaved)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - 5. Back at the counter (~15 s) — bookends the opening scene
-
-private struct CloseChapter: View {
-    let session: DemoSession
-    var body: some View {
-        let story = session.content.story
-        VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-            Text(story.bookendTitle).font(.title3).bold()
-            PracticeDeskButton()
-            SpeechBubble(speaker: "\(session.name) shows the card", text: session.permitAnswerText, tint: .sage)
-            SpeechBubble(speaker: "Office staff", text: story.bookendStaffLine)
-            if let move = session.move {
-                Label(move.action, systemImage: "arrow.right.circle.fill")
-                    .font(.headline).foregroundStyle(Color.sage)
-                if session.supportQuestionSaved {
-                    Label(move.supportQuestion, systemImage: "bookmark.fill")
-                    Text("Saved for this practice only. Your own journey stays separate.")
-                        .font(.footnote).foregroundStyle(Color.inkSecondary)
-                }
-            }
-            Text(story.bookendNote).font(.footnote).foregroundStyle(Color.inkSecondary)
-            NotebookCard {
-                Text("Why I built this").font(.headline).foregroundStyle(Color.terracotta)
-                ForEach(story.creatorClosingParagraphs, id: \.self) { Text($0) }
-            }
-            Button("Replay the story", systemImage: "arrow.counterclockwise") { session.reset() }
-                .font(.subheadline).frame(minHeight: 44)
         }
     }
 }

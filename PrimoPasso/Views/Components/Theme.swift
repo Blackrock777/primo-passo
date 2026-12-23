@@ -46,6 +46,7 @@ struct NotebookCard<Content: View>: View {
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = .ink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -54,7 +55,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.paper)
-            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
+            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .rect(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -62,6 +63,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -70,8 +72,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.ink)
-            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
-            .overlay { Capsule().strokeBorder(Color.ink.opacity(0.25)) }
+            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .rect(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25))
+            .overlay { RoundedRectangle(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25).strokeBorder(Color.ink.opacity(0.25)) }
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -91,7 +93,7 @@ struct StatusBadge: View {
 
 struct DemoLabel: View {
     var body: some View {
-        Label("Practice with Sam · Fictional student", systemImage: "theatermasks")
+        Label("Sam · Practice", systemImage: "theatermasks")
             .font(.caption).bold()
             .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)

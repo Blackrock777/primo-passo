@@ -14,7 +14,7 @@ struct PaperPicker: View {
             ? AnyLayout(VStackLayout(spacing: Theme.Spacing.small))
             : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.small))
         layout {
-            ForEach(CounterPaper.allCases) { paper in
+            ForEach(CounterPaper.storyPapers) { paper in
                 let active = selected == paper
                 Button { pick(paper) } label: {
                     let tile = size.isAccessibilitySize
@@ -27,6 +27,7 @@ struct PaperPicker: View {
                             .offset(y: active && !reduceMotion ? -4 : 0)
                             .accessibilityHidden(true)
                         Text(paper.title)
+                            .lineLimit(2...)
                             .font(.subheadline.bold())
                             .fixedSize(horizontal: false, vertical: true)
                             .multilineTextAlignment(size.isAccessibilitySize ? .leading : .center)
@@ -51,48 +52,5 @@ struct PaperPicker: View {
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: selected)
         .sensoryFeedback(.selection, trigger: feedback ? selected : nil)
-    }
-}
-
-private struct PaperPrint: View {
-    let paper: CounterPaper
-
-    var body: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 80, y: size.height / 72)
-            let pen = PrintPen(context: context)
-            let ink = 0x16394B, cream = 0xFFF4D8, clay = 0xB54228
-            switch paper {
-            case .kit:
-                pen.box(4, 20, 72, 47, ink, radius: 5)
-                pen.box(6, 22, 68, 43, 0xCE7F25, radius: 3)
-                pen.box(15, 6, 50, 48, ink, radius: 3)
-                pen.box(17, 8, 46, 44, cream, radius: 2)
-                pen.box(22, 14, 18, 5, clay)
-                for y in [24,30,36] { pen.box(22, CGFloat(y), 34, 2, ink) }
-                pen.shape([(6,26),(40,47),(74,26),(74,64),(6,64)], 0xF5AE31)
-                pen.shape([(6,64),(40,42),(74,64)], 0xFFDC76)
-                pen.line([(6,26),(40,47),(74,26)], ink, 2)
-            case .receipt:
-                pen.box(18, 4, 44, 64, ink, radius: 2)
-                pen.box(20, 6, 40, 60, cream)
-                pen.box(25, 12, 12, 9, 0x428783)
-                pen.box(41, 12, 14, 3, ink)
-                pen.box(41, 18, 10, 2, ink)
-                for y in [28,33,38,43,48,59] { pen.box(25, CGFloat(y), 28, 1.6, ink) }
-                pen.disk(52, 48, 11, clay)
-                pen.disk(52, 48, 8, cream)
-                pen.line([(48,49),(51,52),(57,44)], clay, 2.5)
-            case .permit:
-                pen.box(2, 13, 76, 48, ink, radius: 7)
-                pen.box(4, 15, 72, 44, 0xA1DACC, radius: 5)
-                pen.box(4, 21, 72, 6, 0x357D7A)
-                pen.disk(20, 37, 6, ink)
-                pen.box(10, 44, 20, 9, ink, radius: 4)
-                for y in [33,39,45] { pen.box(37, CGFloat(y), 26, 2, ink) }
-                pen.disk(66, 50, 6, 0xFFCE68)
-            }
-        }
-        .aspectRatio(80 / 72, contentMode: .fit)
     }
 }

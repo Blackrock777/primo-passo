@@ -1,6 +1,6 @@
 # AI assistance log
 
-Apple's rules require full disclosure of AI assistance. This log is a factual record. The submission essays are written by the student, not by AI.
+Apple's rules require full disclosure of AI assistance. This log is a factual record. The student must write all application essays personally.
 
 | Date | Tool | Task | What the student should review/own |
 |---|---|---|---|
@@ -20,6 +20,7 @@ Apple's rules require full disclosure of AI assistance. This log is a factual re
 | 2026-12-09 | Claude Code (Claude Opus 5.5) | Stage 6b: fixed the five findings; wrote the narrowed receipt line, the delete-appointment choices, the "reminder changes are waiting" note and the durable source-review tool (`tools/source_review.py`); 147 Swift tests + 7 Python tests | Fill in `docs/SOURCE-REVIEW.csv` yourself; run the device and usability checks |
 | 2026-12-09 | Codex (OpenAI) | Review of Stage 6b (`9a3b7c3`): A and D resolved; legacy orphan links, review fingerprints/reappearance/attribution and reminder restart recovery still open | None |
 | 2026-12-09 | Claude Code (Claude Opus 5.5) | Stage 6c: launch restores interrupted reminders without prompting, plus a "Set them now" retry; legacy follow-up repair; source-review fingerprint, reappearance and attribution; exact field coverage. Wrote the "Some reminders are not set" and "no longer in the app" wording | Check the two new messages read naturally |
-
-The product idea, personal story, research brief, scope decisions and design direction come from the student.
 | 2026-12-21 | Codex (OpenAI) | Reviewed the project, Apple rules, winner examples and student needs. Designed and coded the Turin illustration, paper picker, facing board, question handoff, receipt-at-home branch, story and launch changes, rehearsal checks, tests and packaging helper. Drafted UI and guide copy, compared selected sources, added the Buddy Programme, updated documentation and rendered a component preview. | Evaluate the concepts, personally develop the interactions and copy you submit, check sources and language, test with students and explain the design and code. Disclose all AI use. The application essays must be your own. |
+| 2026-12-23 | Codex (OpenAI), SwiftUI Pro review guidance | Reviewed the merged Turin board, researched student accounts, Apple rules and winners, university guidance, Apple Translate, Cboard and check-back communication. Proposed and implemented the independent document and version comparison, solo buddy example, packing-note handoff, passport and appointment-letter drawings, tram progress and ticket styling. Revised launch, story, Today, Help, accessibility and offline contact handling. Added tests, isolated debug data, revised packaging, wrote the review and documentation, ran simulator checks and captured screenshots. | This is extensive AI assistance. Decide what to keep, make substantial personal design and engineering contributions, explain the comparison and persistence rules, test with actual students and advisers, verify the sources, and disclose all AI use. No application essay was generated in this pass. |
+
+The student supplied the original problem and personal context. This log describes where AI tools contributed concepts, wording, code, testing and visuals. It does not certify eligibility or personal authorship.

@@ -14,12 +14,14 @@ REQUIRED = {
     "PrimoPasso/Resources/content-en.json",
     "PrimoPasso/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "PrimoPasso/App/PrimoPassoApp.swift",
+    "PrimoPassoTests/DeskCheckTests.swift",
+    "PrimoPassoUITests/DeskUITests.swift",
     "docs/AI-ASSISTANCE-LOG.md",
 }
 
 
 def source_files():
-    for folder in (PROJECT, "PrimoPasso", "PrimoPassoTests"):
+    for folder in (PROJECT, "PrimoPasso", "PrimoPassoTests", "PrimoPassoUITests"):
         for path in sorted((ROOT / folder).rglob("*")):
             relative = path.relative_to(ROOT)
             if any(part.startswith(".") or part == "xcuserdata" for part in relative.parts):

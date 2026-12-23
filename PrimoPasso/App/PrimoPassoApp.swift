@@ -2,7 +2,17 @@ import SwiftUI
 
 @main
 struct PrimoPassoApp: App {
-    @State private var model = AppModel()
+    @State private var model = makeModel()
+
+    private static func makeModel() -> AppModel {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-temporaryJourney") || args.contains("-seedPersonal") {
+            return AppModel(personalStore: InMemoryStateStore())
+        }
+        #endif
+        return AppModel()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -431,7 +441,7 @@ final class AppModel {
     /// Screenshot helper: `-demoChapter N` opens the story at chapter N with sample answers.
     private func applyScreenshotArguments() {
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-seedPersonal") { seedForScreenshots(); startJourney(); return }
+        if args.contains("-seedPersonal"), personalStore is InMemoryStateStore { seedForScreenshots(); startJourney(); return }
         if args.contains("-openJourney") { startJourney(); return }
         guard let i = args.firstIndex(of: "-demoChapter"), i + 1 < args.count, let n = Int(args[i + 1]),
               let chapter = DemoSession.Chapter(rawValue: n) else { return }
@@ -439,8 +449,7 @@ final class AppModel {
         demo?.prefillForScreenshots(upTo: chapter)
     }
 
-    /// Screenshot helper (simulator only): a fictional pilot student with a confirmed card,
-    /// one thing staff asked for, and a visit in four days. Replaces the simulator's personal data.
+    /// Fictional student with a visit in nine days. Always use an isolated store.
     private func seedForScreenshots() {
         let now = RomeTime.calendarDay(for: clock.now)
         let visit = Appointment(id: UUID(), title: "Revenue Agency office", place: "", taskID: "tax-code",

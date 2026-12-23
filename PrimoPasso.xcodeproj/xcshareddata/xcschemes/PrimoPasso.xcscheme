@@ -35,6 +35,20 @@
                ReferencedContainer = "container:PrimoPasso.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DDE49CA91EA17514187BD391"
+               BuildableName = "PrimoPassoUITests.xctest"
+               BlueprintName = "PrimoPassoUITests"
+               ReferencedContainer = "container:PrimoPasso.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -61,6 +75,17 @@
                BlueprintIdentifier = "CD3EEE4C56FCA2E564CDC88F"
                BuildableName = "PrimoPassoTests.xctest"
                BlueprintName = "PrimoPassoTests"
+               ReferencedContainer = "container:PrimoPasso.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DDE49CA91EA17514187BD391"
+               BuildableName = "PrimoPassoUITests.xctest"
+               BlueprintName = "PrimoPassoUITests"
                ReferencedContainer = "container:PrimoPasso.xcodeproj">
             </BuildableReference>
          </TestableReference>

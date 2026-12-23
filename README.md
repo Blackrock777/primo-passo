@@ -1,36 +1,46 @@
 # Primo Passo
 
-**You ask for a tax code. They ask for a residence permit. You have a receipt. What do you say?**
+**You have a receipt. The office wants a permit. How do you check that you understood each other?**
 
-An offline SwiftUI app for international students in Turin. Rehearse the visit as Sam, prepare a situation card, or put one phone between two people and point to a document together.
+An offline SwiftUI app for international students in Turin. Rehearse a first tax-code visit, check a request with the person across the desk and keep a private reminder of what to bring.
 
-![The Turin tram by day and night, three papers and the two opposing views of the document board](docs/screenshots/counter/preview.png)
+| Arrive in Turin | Catch the missing photocopy | Compare across one phone |
+| --- | --- | --- |
+| ![Turin tram ticket and three entry points](docs/screenshots/desk/home.png) | ![Sam and a buddy have different ideas about what to bring](docs/screenshots/desk/practice.png) | ![Two independently selectable boards, one facing the office and one facing the student](docs/screenshots/desk/together.png) |
 
-*SwiftUI component render on macOS, with the tram at its final position. The upper board faces the person across the desk.*
+*Native iPhone simulator captures. The upper half of the document board faces the person across the desk.*
 
-## Try it in airplane mode
+## Try the story alone
 
-1. Choose **Try Sam’s story**. Tap the kit, receipt or card to see what the post office returned.
-2. Open the folder. Leave the receipt at home. See which sentence disappears and which facts still hold.
-3. Rehearse the conversation. Ask for the next step in writing and save the practice question.
-4. Choose **Try face to face**. Lay the device flat and tap a picture from either side. The two views share a selection. Closing the story leaves your own records untouched.
-5. For a real visit, choose **Point to a document** on the home screen or Today. Use **Something else** when no picture fits. Only an explicit save adds a question to Help. No photo, document number, microphone, login or connection is needed.
+1. Choose **Try Sam’s story**. Find the paper showing Sam applied. Move the receipt from the bag to the house. Check which sentence drops out.
+2. Answer the clerk as Sam. Even without the receipt, Sam can explain having applied.
+3. A practice buddy asks for a passport and a copy. Fix the mix-up, then read Sam’s next move. Saving for Sam affects only this practice session.
+
+## At an actual desk
+
+Choose **Check together** and lay the phone flat. Each person taps a document on their own side. Try picking the receipt and appointment letter. When both people choose the same paper, each picks **Original**, **Copy** or **Both**. Choosing another document clears both version answers.
+
+- **Different answers** give you a question to ask. Use **Other** to ask for a written name. Use **One-sided board** to point without a second person.
+- **Matching answers** let you ask for confirmation. Pick up the phone and choose **Review privately**. Save a question to Help or, if staff asked for it, save what to bring. Reopen **My journey → Today → Visit notes** to edit the note or link it to an appointment.
+- A match records no facts by itself. The app cannot authenticate who tapped, certify eligibility, file a request or book an appointment. The personalized checklist covers a limited first-arrival route in Turin. Check requirements with the responsible office.
 
 ## Build and test
 
-Open `PrimoPasso.xcodeproj` in Xcode 27 or later. The deployment target is iOS/iPadOS 26. The shared scheme and project are checked in. XcodeGen is only needed after changing the file list or project settings.
+Open `PrimoPasso.xcodeproj` in Xcode 27 or later. The deployment target is iOS/iPadOS 26. The project and shared scheme are checked in. XcodeGen is only needed after changing the file list or settings in `project.yml`.
 
 ```sh
-xcodegen generate
 xcodebuild -project PrimoPasso.xcodeproj -scheme PrimoPasso \
-  -destination 'platform=iOS Simulator,name=iPhone 17' test
+  -destination 'platform=iOS Simulator,name=iPhone 17e,OS=latest' \
+  -disableAutomaticPackageResolution -parallel-testing-enabled NO test
 python3 -B -I tools/test_source_review.py
-python3 tools/package_challenge.py
+python3 -B tools/package_challenge.py
 ```
 
-The last command packages the local Xcode project, sources, tests, resources and AI log into `build/PrimoPasso.zip` for offline rehearsal. Review the archive before submitting. Use `-demoChapter N` (0–4), `-demoBranch receiptAway`, `-openJourney` or `-tab N` in Debug.
+The last command packages the local Xcode project, sources, tests, resources and AI log into `build/PrimoPasso.zip` for offline rehearsal. No login, network service, remote dependency, camera, microphone, downloaded voice or Apple Intelligence model is needed for the story or document check. The Help classifier has a local keyword fallback. Contact details are selectable text. Contacting an office is separate.
 
-Read the [review, research and development plan](docs/COUNTER-REVIEW.md), [usability protocol](docs/USABILITY-TEST.md) and [AI assistance log](docs/AI-ASSISTANCE-LOG.md). The app provides preparation and questions. Check requirements with the responsible office. Sending an email or booking an appointment is separate and needs a connection.
+Debug launch arguments include `-demoChapter N` (0–4), `-demoBranch receiptAway`, `-openJourney`, `-tab N`, `-temporaryJourney` and `-seedPersonal`. The last two use a temporary in-memory journey.
+
+Read the [review, research and release plan](docs/DESK-REVIEW.md), [usability protocol](docs/USABILITY-TEST.md) and [AI assistance log](docs/AI-ASSISTANCE-LOG.md). The [Swift Student Challenge terms](https://developer.apple.com/swift-student-challenge/policy/) require individual work, significant personal contributions and full disclosure of AI assistance. This build is for evaluation and further development.
 
 ## Architecture
 | Piece | File | Role |
@@ -44,7 +54,9 @@ Read the [review, research and development plan](docs/COUNTER-REVIEW.md), [usabi
 | WorryRouter | `Services/WorryRouter.swift` + `OnDeviceWorryClassifier.swift` | "What's worrying you?": the on-device Foundation Models picks one bundled topic ID; keyword fallback; never shows generated text |
 | SpeechService | `Services/SpeechService.swift` | Reads the large card aloud with a built-in English voice (offline) |
 | CounterExchange | `Models/CounterPaper.swift` | Ephemeral read-back and optional follow-up. No write path to situation facts. |
-| AcrossTheDesk | `Views/Components/AcrossTheDesk.swift` | A pair of opposing SwiftUI views sharing one binding. Each can scroll independently. |
+| DeskCheck | `Models/DeskCheck.swift` | Compares two independent answers and invalidates obsolete version choices. |
+| AcrossTheDesk | `Views/Components/AcrossTheDesk.swift` | Two opposing views with separate scroll positions and no personal data. |
+| DeskReview | `Views/Desk/DeskReview.swift` | The student explicitly saves a question or a confirmed packing note. |
 | TurinPostcard | `Views/Components/TurinPostcard.swift` | Original SwiftUI drawing with day and night palettes and Reduce Motion support. |
 | RomeTime | `Models/RomeTime.swift` | Europe/Rome calendar maths and an injectable clock |
 | DemoSession | `App/DemoSession.swift` | The 3-minute story. Runs in memory with its own store and never touches personal state |

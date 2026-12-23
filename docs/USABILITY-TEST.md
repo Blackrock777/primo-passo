@@ -1,6 +1,6 @@
 # First-time usability test: the three-minute story
 
-The chapter timings in `DemoSession.Chapter.targetSeconds` (20 / 35 / 45 / 35 / 15 s = 150 s) are **design targets**. Adding them up is not a usability test. This test checks whether a first-time user understands the story without help.
+The chapter timings in `DemoSession.Chapter.targetSeconds` (20 / 35 / 45 / 25 / 25 s = 150 s) are **design targets**. Adding them up is not a usability test. This test checks whether a first-time user understands the story without help.
 
 ## The question
 Can someone who has never seen the app:
@@ -17,12 +17,14 @@ without coaching?
 ## Setup
 - Real iPhone, airplane mode on, and the app freshly installed (or "Reset demo" tapped).
 - Note the device, text size and light/dark mode.
-- Start a stopwatch when they tap "Try Sam’s story". **Stop it when the participant says they are done** (not when a screen appears). If they stop before "Back at the counter", record where.
+- Start a stopwatch when they tap "Try Sam’s story". **Stop it when the participant says they are done** (not when a screen appears). If they stop before “Sam’s next move”, record where.
 - **Two separate sessions per person if possible:** first a silent timed run, then a think-aloud walkthrough. Thinking aloud slows people down, so its times are not used.
 - Do not record faces or voices unless the person agrees in writing.
 
 ## Script (read aloud, word for word)
-> "This app is for students who are new to Italy. Please go through the story as you normally would. Think aloud if you can. I can't help or answer questions until you finish."
+> “This app is for students who are new to Italy. Please go through the story as you normally would. Tell me when you’re done.”
+
+For the second run only, ask the participant to describe what they think as they go.
 
 Do not explain the words, point to buttons or answer questions. If someone is stuck for 30 seconds, note where, and say only: "What would you try next?"
 
@@ -42,7 +44,8 @@ Do not explain the words, point to buttons or answer questions. If someone is st
 ### Behavioural measures (observed, not self-reported)
 - In step 1, which paper did they tap? In step 2, did they try leaving the receipt at home? Can they explain why the application stays submitted?
 - In step 3, did they finish the exchange or skip it?
-- In step 4, did they read or save the question for a real person?
+- In step 4, did they spot the missing photocopy, select Both, or skip the comparison? Ask them to explain what changed.
+- In step 5, did they read or save the question? Could they find it in personal mode? A practice save must stay in the story.
 
 ## Record per participant
 | # | Device / text size | Time (silent run) | Assists | Q1 | Q2 | Q3 | Q5 | Behaviour | Stuck points | Quotes |
@@ -64,9 +67,18 @@ VoiceOver and the largest text sizes are evaluated in their own session, ideally
 
 ## Face-to-face test after the timed story
 
-Put the device between two people. Give only the person opposite the student a paper prompt (kit, receipt, permit or a fourth document). Ask the student to find out which paper the other person means without handing over the device. Swap sides. Record misidentifications and taps, whether the student needed to rotate the device, and whether the two people understood the question. Repeat with a narrow display and large text. Check the single-sided alternative with VoiceOver.
+Choose **Check together**. Lay the device flat. Give each person a different prompt privately. Say only “Use this to check what to bring.” Avoid real personal papers.
 
-Save one follow-up in personal mode. Confirm that it survives relaunch exactly once in Help, with no change to document possession, task status or staff instructions. Repeat in practice mode and confirm that nothing personal changed. Treat a mistaken claim of document possession or a leaked personal note as a release blocker.
+| Student heard | Office intends | Observe |
+| --- | --- | --- |
+| Postal receipt | Appointment letter | Can they tell the papers apart, read the question and correct their choice? |
+| Passport original | Passport plus a copy | Do they detect the missing copy before leaving? Can they explain why the taps don’t prove what the office requires? |
+| A form they can’t identify | An unlisted document | Can either person ask for a written name through Other? |
+| No second participant | A note asking for a receipt | Can the student use the one-sided board to save a follow-up about the date? |
+
+Swap sides and repeat with a narrow display and large text. Record incorrect taps, mirrored choices made without reading, time to recover, and any occasion where someone had to rotate or hand over the device. Ask an Italian speaker with limited English to try the pictures. Never claim these symbols are universally understood.
+
+After a mismatch, save a question and find it in **Help**. For a match, first close without saving. Confirm no note appears in Today. Repeat and explicitly save what to bring. Reopen **Today → Visit notes** after relaunch. Check that the item appears once, can be linked to an appointment, and leaves task status and possession unchanged. Look for personal notes on the shared screen. Treat any leak, invented document possession or assumed office approval as a release blocker.
 
 ## What to change afterwards
 - If 2 or more people fail the same question, change that step before the submission.
