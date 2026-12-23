@@ -1,15 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// "Arrival notebook" palette: warm paper, deep-blue ink, restrained green and terracotta.
+/// The students wear blue and red. Green is reserved for confirmation and progress.
 /// Every colour has a dark-mode pair; status is never shown by colour alone.
 extension Color {
-    static let paper = Color(light: 0xF7F1E6, dark: 0x16181E)
-    static let card = Color(light: 0xFFFCF6, dark: 0x22252E)
-    static let ink = Color(light: 0x162E3E, dark: 0xE4E9F5)
-    static let inkSecondary = Color(light: 0x4A5876, dark: 0xA9B3C9)
-    static let sage = Color(light: 0x126251, dark: 0x86C9A2)
-    static let terracotta = Color(light: 0xA33C22, dark: 0xEE9A78)
+    static let paper = Color(light: 0xFFFAF1, dark: 0x101727)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1C263C)
+    static let ink = Color(light: 0x142141, dark: 0xFFF9EE)
+    static let inkSecondary = Color(light: 0x424F68, dark: 0xC2CCE1)
+    static let sage = Color(light: 0x00654F, dark: 0x86D9B6)
+    static let terracotta = Color(light: 0xB5321F, dark: 0xFF9C80)
+    static let azzurro = Color(light: 0x1C45C1, dark: 0xA3BFFF)
+    static let pomodoro = Color(light: 0xEC4127, dark: 0xFF8F73)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
@@ -93,7 +95,7 @@ struct StatusBadge: View {
 
 struct DemoLabel: View {
     var body: some View {
-        Label("Sam · Practice", systemImage: "theatermasks")
+        Text("Sam · Practice")
             .font(.caption).bold()
             .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)

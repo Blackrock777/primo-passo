@@ -5,6 +5,7 @@ struct DeskTile<Art: View>: View {
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.verticalSizeClass) private var vertical
     let title: String
+    var accent: Color = .sage
     let selected: Bool
     @ContentBuilder let art: Art
     let action: () -> Void
@@ -28,19 +29,19 @@ struct DeskTile<Art: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(type.isAccessibilitySize ? .leading : .center)
             }
-            .padding(.vertical, Theme.Spacing.small)
+            .padding(.vertical, vertical == .compact || type.isAccessibilitySize ? Theme.Spacing.small : 6)
             .padding(.trailing, type.isAccessibilitySize ? Theme.Spacing.large : Theme.Spacing.tight)
             .padding(.leading, Theme.Spacing.tight)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(selected ? Color.sage.opacity(0.13) : Color.card, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(selected ? accent.opacity(0.13) : Color.card, in: .rect(cornerRadius: Theme.Radius.control))
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.Radius.control)
-                    .strokeBorder(selected ? Color.sage : Color.ink.opacity(0.14), lineWidth: selected ? 2 : 1)
+                    .strokeBorder(selected ? accent : Color.ink.opacity(0.14), lineWidth: selected ? 2 : 1)
             }
             .overlay(alignment: .topTrailing) {
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
-                        .resizable().frame(width: 19, height: 19).foregroundStyle(Color.paper, Color.sage)
+                        .resizable().frame(width: 19, height: 19).foregroundStyle(Color.paper, accent)
                         .padding(Theme.Spacing.tight)
                         .accessibilityHidden(true)
                 }

@@ -21,7 +21,7 @@ struct DeskPaperGrid: View {
                 GridRow {
                     ForEach(0..<min(columns, options.count - row * columns), id: \.self) { column in
                         let option = options[row * columns + column]
-                        DeskTile(title: option.title, selected: selection == option) {
+                        DeskTile(title: option.title, accent: side == .staff ? .sage : .azzurro, selected: selection == option) {
                             switch option {
                             case .paper(let paper):
                                 PaperPrint(paper: paper)

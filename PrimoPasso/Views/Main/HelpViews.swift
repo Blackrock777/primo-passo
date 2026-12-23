@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HelpView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @State private var worry = ""
     @State private var router = WorryRouter(classifier: OnDeviceWorryClassifier())
 
@@ -10,6 +11,12 @@ struct HelpView: View {
     var body: some View {
         NavigationStack {
             List {
+                if model.personal.savedQuestions.isEmpty, !type.isAccessibilitySize {
+                    StoryArt(scene: .campus)
+                        .frame(maxWidth: 620)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
                 if !model.personal.savedQuestions.isEmpty {
                     Section {
                         ForEach(model.personal.savedQuestions.reversed()) { question in

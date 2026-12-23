@@ -55,6 +55,7 @@ struct StoreHealthBanner: View {
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @State private var editingProfile = false
     @State private var recordingVisit = false
     @State private var addingAppointment = false
@@ -75,12 +76,15 @@ struct TodayView: View {
                         let plan = engine.plan(state: model.personal, clock: model.clock)
                         // Hero: the one thing to do next, visually distinct from everything below.
                         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-                            Text("Your next step".uppercased())
+                            if model.personal.instructions.isEmpty, !type.isAccessibilitySize {
+                                StoryArt(scene: .tram)
+                            }
+                            Text("Your next step in Turin".uppercased())
                                 .font(.caption).bold().tracking(0.8)
-                                .foregroundStyle(Color.sage)
+                                .foregroundStyle(Color.azzurro)
                             NextActionSummary(plan: plan, showsParallel: false)
                             actionLink(plan.primary)
-                                .buttonStyle(PrimaryButtonStyle(tint: .sage))
+                                .buttonStyle(PrimaryButtonStyle(tint: .azzurro))
                             if case .task(let id) = plan.primary.kind {
                                 NavigationLink { TaskSupportView(taskID: id) } label: {
                                     Label("Who can help with this", systemImage: "person.2")
@@ -103,11 +107,11 @@ struct TodayView: View {
                                 }
                             }
                         }
-                        .padding(Theme.Spacing.page)
+                        .padding(Theme.Spacing.regular)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card))
+                        .background(Color.card, in: .rect(cornerRadius: Theme.Radius.card))
                         .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.sage.opacity(0.35), lineWidth: 1.5)
+                            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.ink.opacity(0.1))
                         }
                         .accessibilityElement(children: .contain)
                         if case .scope(let reason) = plan.primary.kind,

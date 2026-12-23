@@ -6,7 +6,8 @@ struct CloseChapter: View {
     var body: some View {
         let story = session.content.story
         VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-            SpeechBubble(speaker: "Sam at the tax office", text: session.permitAnswerText, tint: .sage)
+            StoryArt(scene: .walk)
+            SpeechBubble(person: .sam, speaker: "Sam at the tax office", text: session.permitAnswerText)
             if let move = session.move {
                 VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                     Label(move.action, systemImage: "arrow.right.circle.fill")
@@ -45,9 +46,7 @@ struct CloseChapter: View {
                 }
                 .frame(minHeight: 44)
             }
-            Label("At a real desk, open Check together on the home screen. Each person taps their own side of the phone.",
-                  systemImage: "person.2")
-                .font(.subheadline)
+            SpeechBubble(person: .giulia, speaker: "Giulia", text: "Want to try it together? Open Check together from home and lay your phone between us. We’ll each tap what we heard.")
             DisclosureGroup("Why I built this") {
                 VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                     ForEach(story.creatorClosingParagraphs, id: \.self) { Text($0) }

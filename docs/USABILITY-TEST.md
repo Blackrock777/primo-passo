@@ -41,6 +41,11 @@ Do not explain the words, point to buttons or answer questions. If someone is st
 5. "What, if anything, has happened outside the app?"
    *Pass:* nothing was booked, submitted or approved. (Asked neutrally, so it doesn't suggest the answer.)
 
+6. "Who are Sam and Giulia? Who decides which papers the office accepts?"
+   *Pass* if the participant identifies Giulia as a fellow student and looks to the office for confirmation.
+7. "If you wanted support here, what would you try?"
+   Record whether they noticed **Ask Giulia** without a prompt and whether they thought it contacted a real person. Ask what changed when the receipt moved. Do this after timing to avoid teaching the interaction.
+
 ### Behavioural measures (observed, not self-reported)
 - In step 1, which paper did they tap? In step 2, did they try leaving the receipt at home? Can they explain why the application stays submitted?
 - In step 3, did they finish the exchange or skip it?

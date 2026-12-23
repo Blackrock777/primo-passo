@@ -39,6 +39,8 @@ final class DeskUITests: XCTestCase {
         start()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(app.buttons["Check together"].waitForExistence(timeout: 5))
+        capture("CoverWide")
         tap("Check together")
         XCTAssertTrue(app.buttons["staff.Permit card"].waitForExistence(timeout: 5))
         capture("Landscape")
@@ -103,6 +105,46 @@ final class DeskUITests: XCTestCase {
         tap("Help")
         let followUp = "Could you write down the name of the document? Could you write down the date and time?"
         XCTAssertTrue(app.staticTexts[followUp].waitForExistence(timeout: 4))
+    }
+
+    func testClassmateAtLargestTextSize() {
+        start(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(app.buttons["Try Sam’s story, 3 minutes"].waitForExistence(timeout: 5))
+        capture("Large Cover")
+        tap("Try Sam’s story, 3 minutes")
+        tap("Ask Giulia")
+        tap("Give me a line to try")
+        let example = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "which document you mean")).firstMatch
+        XCTAssertTrue(example.waitForExistence(timeout: 4))
+        capture("Large Buddy")
+        tap("Back to Sam")
+        XCTAssertTrue(app.buttons["Permit kit"].waitForExistence(timeout: 3))
+    }
+
+    func testClassmateRespondsToTheStory() {
+        start()
+        tap("Try Sam’s story, 3 minutes")
+        tap("Permit card")
+        tap("Ask Giulia")
+        tap("Give me a line to try")
+        let waiting = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "while I wait for my permit")).firstMatch
+        XCTAssertTrue(waiting.waitForExistence(timeout: 4))
+        capture("Classmate")
+        tap("Back to Sam")
+        XCTAssertTrue(app.buttons["Permit card"].isSelected)
+        tap("Postal receipt")
+        tap("Open Sam’s folder")
+        tap("Left at home")
+        tap("Ask Giulia")
+        tap("Give me a line to try")
+        let away = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "my receipt is at home")).firstMatch
+        XCTAssertTrue(away.waitForExistence(timeout: 4))
+        tap("Back to Sam")
+        XCTAssertTrue(app.buttons["Left at home"].isSelected)
+        tap("Close the story")
+        tap("My journey")
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Visit notes"].exists)
     }
 
     func testStoryAlone() {

@@ -2,12 +2,19 @@ import SwiftUI
 
 struct JourneyListView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         NavigationStack {
             List {
                 if let content = model.content {
                     let state = model.personal
+                    if !type.isAccessibilitySize {
+                        StoryArt(scene: .skyline)
+                            .frame(maxWidth: 620)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                     if model.taskAccess == .reference {
                         Section {
                             Label(referenceBanner, systemImage: "book.closed")

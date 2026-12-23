@@ -2,6 +2,8 @@
 
 23 December 2026 · [Reviewed revision bf99b58](https://github.com/Blackrock777/primo-passo/tree/bf99b585d7c4f787314f0d2ef63a74e30fc62409)
 
+This document records the first pass. See the [subsequent illustrated redesign](DESIGN-REVIEW.md) for the current interface, art credits and verification.
+
 ## Verdict
 
 The previous app could get 159 tests right and still send a student home with the wrong paper. One tap updated both halves of the phone. A clerk could point to a passport while a student walked away thinking a photocopy would do. Both screens looked identical. The app could never discover the difference.

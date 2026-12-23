@@ -10,19 +10,19 @@ struct TramRoute: View {
             ForEach(DemoSession.Chapter.allCases, id: \.self) { stop in
                 let visited = stop.rawValue <= chapter.rawValue
                 if stop != .encounter {
-                    Rectangle().fill(visited ? Color.sage : Color.ink.opacity(0.16))
+                    Rectangle().fill(visited ? Color.azzurro : Color.ink.opacity(0.16))
                         .frame(height: 3)
                 }
                 ZStack {
-                    Circle().fill(visited ? Color.sage : Color.paper)
-                        .strokeBorder(visited ? Color.sage : Color.inkSecondary, lineWidth: 2)
+                    Circle().fill(visited ? Color.azzurro : Color.paper)
+                        .strokeBorder(visited ? Color.azzurro : Color.inkSecondary, lineWidth: 2)
                         .frame(width: 10, height: 10)
                     if stop == chapter {
                         Image(systemName: "tram.fill")
                             .resizable().scaledToFit().padding(6)
                             .foregroundStyle(Color.paper)
                             .frame(width: 30, height: 30)
-                            .background(Color.sage, in: .circle)
+                            .background(Color.azzurro, in: .circle)
                             .matchedGeometryEffect(id: "tram", in: travel)
                     }
                 }

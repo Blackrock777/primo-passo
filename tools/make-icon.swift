@@ -1,4 +1,4 @@
-// Renders the Primo Passo app icon: three ascending steps, the first highlighted.
+// Recreates the original stair-step icon. The current app uses the bundled TurinIcon artwork.
 // Run: swift tools/make-icon.swift <output.png>
 import AppKit
 

@@ -20,7 +20,7 @@ struct PrimoPassoApp: App {
                 .environment(model)
                 .environment(\.locale, RomeTime.displayLocale)
                 .environment(\.timeZone, RomeTime.timeZone)
-                .tint(.ink)
+                .tint(.azzurro)
         }
     }
 }

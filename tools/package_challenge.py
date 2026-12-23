@@ -12,7 +12,12 @@ REQUIRED = {
     PROJECT + "/project.pbxproj",
     PROJECT + "/xcshareddata/xcschemes/PrimoPasso.xcscheme",
     "PrimoPasso/Resources/content-en.json",
-    "PrimoPasso/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "PrimoPasso/Resources/Assets.xcassets/AppIcon.appiconset/TurinIcon.png",
+    "PrimoPasso/Resources/Assets.xcassets/TurinArrival.imageset/TurinArrival.png",
+    "PrimoPasso/Resources/Assets.xcassets/TurinScenes.imageset/TurinScenes.png",
+    "PrimoPasso/Resources/Assets.xcassets/TurinPlaces.imageset/TurinPlaces.png",
+    "PrimoPassoTests/BuddyExchangeTests.swift",
+    "docs/ARTWORK.md",
     "PrimoPasso/App/PrimoPassoApp.swift",
     "PrimoPassoTests/DeskCheckTests.swift",
     "PrimoPassoUITests/DeskUITests.swift",
@@ -31,6 +36,7 @@ def source_files():
             if path.is_file():
                 yield relative.as_posix()
     yield "docs/AI-ASSISTANCE-LOG.md"
+    yield "docs/ARTWORK.md"
 
 
 def main():

@@ -371,10 +371,18 @@ struct RehearsalView: View {
         case .student: ("You could say", "person.wave.2")
         case .guide: ("Primo Passo", "lightbulb")
         }
-        return NotebookCard {
-            Label(who, systemImage: symbol).font(.subheadline).bold()
-                .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
-            Text(node.text).font(node.speaker == .guide ? .body : .title3)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            if honestFacts != nil, node.speaker != .guide {
+                let student = node.speaker == .student
+                SpeechBubble(person: student ? .sam : .clerk,
+                             speaker: student ? "Sam" : "Clerk · Turin tax office", text: node.text)
+            } else {
+                NotebookCard {
+                    Label(who, systemImage: symbol).font(.subheadline).bold()
+                        .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
+                    Text(node.text).font(node.speaker == .guide ? .body : .title3)
+                }
+            }
             if let note = node.note {
                 Label(note, systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.inkSecondary)
             }

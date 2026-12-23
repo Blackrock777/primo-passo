@@ -13,7 +13,7 @@ struct FormatPicker: View {
             : AnyLayout(HStackLayout(spacing: Theme.Spacing.small))
         layout {
             ForEach(DeskCheck.Format.allCases) { format in
-                DeskTile(title: format.title, selected: selected == format) {
+                DeskTile(title: format.title, accent: side == .staff ? .sage : .azzurro, selected: selected == format) {
                     PaperVersion(paper: paper, format: format)
                 } action: {
                     choose(format)

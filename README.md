@@ -1,22 +1,27 @@
 # Primo Passo
 
-**You have a receipt. The office wants a permit. How do you check that you understood each other?**
+**Sam has a receipt. The clerk asks for a permit. Giulia, a local classmate, offers to help. What would you say?**
 
 An offline SwiftUI app for international students in Turin. Rehearse a first tax-code visit, check a request with the person across the desk and keep a private reminder of what to bring.
 
-| Arrive in Turin | Catch the missing photocopy | Compare across one phone |
+| Arrive in Turin | Ask a classmate | Catch the missing photocopy |
 | --- | --- | --- |
-| ![Turin tram ticket and three entry points](docs/screenshots/desk/home.png) | ![Sam and a buddy have different ideas about what to bring](docs/screenshots/desk/practice.png) | ![Two independently selectable boards, one facing the office and one facing the student](docs/screenshots/desk/together.png) |
+| ![Sam and Giulia in front of the Mole Antonelliana](docs/screenshots/desk/home.png) | ![Giulia helps Sam practise a line about waiting for a permit](docs/screenshots/desk/classmate.png) | ![Sam and Giulia compare passport versions](docs/screenshots/desk/practice.png) |
 
-*Native iPhone simulator captures. The upper half of the document board faces the person across the desk.*
+*Native iPhone Simulator captures. [See the iPad layout](docs/screenshots/desk/ipad.png). All dialogue is scripted and available offline. Sam and Giulia are fictional.*
 
 ## Try the story alone
 
-1. Choose **Try Sam’s story**. Find the paper showing Sam applied. Move the receipt from the bag to the house. Check which sentence drops out.
-2. Answer the clerk as Sam. Even without the receipt, Sam can explain having applied.
-3. A practice buddy asks for a passport and a copy. Fix the mix-up, then read Sam’s next move. Saving for Sam affects only this practice session.
+1. Choose **Try Sam’s story**, tap **Permit card** and open **Ask Giulia**. Try the suggested line. Back at the counter, find the paper showing Sam applied.
+2. Open Sam’s folder. Move the receipt from the bag to the house. Ask Giulia again and compare what Sam can truthfully say.
+3. Answer the clerk as Sam. Even without the receipt, Sam can explain having applied.
+4. Giulia plays the clerk and asks for a passport and a copy. Fix the mix-up, then read Sam’s next move. Saving for Sam affects only this practice session.
 
 ## At an actual desk
+
+| At the office | Two people, one phone | Your own next step |
+| --- | --- | --- |
+| ![Sam and Giulia at the tax office](docs/screenshots/desk/encounter.png) | ![Two independent boards, one facing the office and one facing the student](docs/screenshots/desk/together.png) | ![Today with Turin’s tram and the first personal step](docs/screenshots/desk/today.png) |
 
 Choose **Check together** and lay the phone flat. Each person taps a document on their own side. Try picking the receipt and appointment letter. When both people choose the same paper, each picks **Original**, **Copy** or **Both**. Choosing another document clears both version answers.
 
@@ -36,11 +41,11 @@ python3 -B -I tools/test_source_review.py
 python3 -B tools/package_challenge.py
 ```
 
-The last command packages the local Xcode project, sources, tests, resources and AI log into `build/PrimoPasso.zip` for offline rehearsal. No login, network service, remote dependency, camera, microphone, downloaded voice or Apple Intelligence model is needed for the story or document check. The Help classifier has a local keyword fallback. Contact details are selectable text. Contacting an office is separate.
+The last command packages the local Xcode project, sources, tests, resources, artwork credits and AI log into `build/PrimoPasso.zip` for offline rehearsal. No login, network service, remote dependency, camera, microphone, downloaded voice or Apple Intelligence model is needed for the story or document check. The Help classifier has a local keyword fallback. Contact details are selectable text. Contacting an office is separate.
 
 Debug launch arguments include `-demoChapter N` (0–4), `-demoBranch receiptAway`, `-openJourney`, `-tab N`, `-temporaryJourney` and `-seedPersonal`. The last two use a temporary in-memory journey.
 
-Read the [review, research and release plan](docs/DESK-REVIEW.md), [usability protocol](docs/USABILITY-TEST.md) and [AI assistance log](docs/AI-ASSISTANCE-LOG.md). The [Swift Student Challenge terms](https://developer.apple.com/swift-student-challenge/policy/) require individual work, significant personal contributions and full disclosure of AI assistance. This build is for evaluation and further development.
+Read the [illustrated redesign notes](docs/DESIGN-REVIEW.md), [artwork credits and prompts](docs/ARTWORK.md), [review, research and release plan](docs/DESK-REVIEW.md), [usability protocol](docs/USABILITY-TEST.md) and [AI assistance log](docs/AI-ASSISTANCE-LOG.md). The [Swift Student Challenge terms](https://developer.apple.com/swift-student-challenge/policy/) require individual work, significant personal contributions and full disclosure of AI assistance. This build is for evaluation and further development.
 
 ## Architecture
 | Piece | File | Role |
@@ -57,7 +62,8 @@ Read the [review, research and release plan](docs/DESK-REVIEW.md), [usability pr
 | DeskCheck | `Models/DeskCheck.swift` | Compares two independent answers and invalidates obsolete version choices. |
 | AcrossTheDesk | `Views/Components/AcrossTheDesk.swift` | Two opposing views with separate scroll positions and no personal data. |
 | DeskReview | `Views/Desk/DeskReview.swift` | The student explicitly saves a question or a confirmed packing note. |
-| TurinPostcard | `Views/Components/TurinPostcard.swift` | Original SwiftUI drawing with day and night palettes and Reduce Motion support. |
+| StoryArt | `Views/Story/StoryArt.swift` | Shows panels and speaker portraits from local asset catalogs. |
+| BuddyExchange | `App/BuddyExchange.swift` | Provides an optional question, reply and line to try from the demo’s current choices. |
 | RomeTime | `Models/RomeTime.swift` | Europe/Rome calendar maths and an injectable clock |
 | DemoSession | `App/DemoSession.swift` | The 3-minute story. Runs in memory with its own store and never touches personal state |
 

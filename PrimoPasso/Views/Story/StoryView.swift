@@ -6,6 +6,7 @@ struct StoryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var width
     @AccessibilityFocusState private var titleFocused: Bool
     let session: DemoSession
     @State private var confirmReset = false
@@ -16,7 +17,7 @@ struct StoryView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.page) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
                         header.id("top")
                         chapterBody
                             .transition(reduceMotion ? .identity : .opacity)
@@ -28,8 +29,10 @@ struct StoryView: View {
                         Color.clear.frame(height: 1).id("bottom")
                     }
                     .foregroundStyle(Color.ink)
-                    .padding(Theme.Spacing.page)
-                    .frame(maxWidth: Theme.readableWidth)
+                    .padding(.horizontal, Theme.Spacing.page)
+                    .padding(.top, Theme.Spacing.small)
+                    .padding(.bottom, Theme.Spacing.page)
+                    .frame(maxWidth: 620)
                     .frame(maxWidth: .infinity)
                 }
                 .onChange(of: session.rehearsal.nodeID) {
@@ -54,10 +57,14 @@ struct StoryView: View {
             .safeAreaBar(edge: .bottom) { if typeSize < .xxLarge { footer } }
             // Give the glass bar a backing from the start, so text never shows muddily between the buttons.
             .scrollEdgeEffectStyle(.hard, for: .bottom)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(role: .close) { model.returnToLaunch() }
                         .accessibilityLabel("Close the story")
+                }
+                ToolbarItem(placement: .principal) {
+                    AskGiulia(session: session)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Reset demo", systemImage: "arrow.counterclockwise") { confirmReset = true }
@@ -88,6 +95,10 @@ struct StoryView: View {
                 .accessibilityLabel("Step \(session.chapter.rawValue + 1) of \(chapterCount): \(session.chapter.title)")
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
+            if width == .regular, !typeSize.isAccessibilitySize {
+                if session.chapter == .rehearse { StoryArt(scene: .counter) }
+                if session.chapter == .check { StoryArt(scene: .folder) }
+            }
         }
     }
 
@@ -155,13 +166,13 @@ struct StoryView: View {
                             .foregroundStyle(Color.paper)
                     }
                     .buttonStyle(.glassProminent)
-                    .tint(session.chapter == .close ? .sage : .ink)
+                    .tint(session.chapter == .close ? .sage : .azzurro)
                 }
             }
         }
         .font(.headline)
         .controlSize(.large)
-        .frame(maxWidth: Theme.readableWidth)
+        .frame(maxWidth: 620)
         .padding(.horizontal, Theme.Spacing.page)
         .padding(.bottom, Theme.Spacing.small)
         .frame(maxWidth: .infinity)
@@ -177,7 +188,7 @@ struct StoryView: View {
                 Button(action: forward) {
                     Text(nextLabel).multilineTextAlignment(.center)
                 }
-                .buttonStyle(PrimaryButtonStyle(tint: session.chapter == .close ? .sage : .ink))
+                .buttonStyle(PrimaryButtonStyle(tint: session.chapter == .close ? .sage : .azzurro))
             }
             if session.chapter != .encounter {
                 Button { move { session.back() } } label: { Text("Back") }
@@ -198,8 +209,14 @@ private struct EncounterChapter: View {
     var body: some View {
         let story = session.content.story
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-            SpeechBubble(speaker: "Tax office · Turin", text: story.momentStaffLine)
+            StoryArt(scene: .counter)
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Text("Clerk · Turin tax office").font(.subheadline.bold()).foregroundStyle(Color.sage)
+                Text("“\(story.momentStaffLine)”").font(.title3.bold())
+            }
+            .accessibilityElement(children: .combine)
             Text("Sam needs a first tax code. The permit kit went in yesterday. The card hasn’t arrived.")
+                .foregroundStyle(Color.inkSecondary)
             Text("Which paper shows Sam applied?")
                 .font(.headline)
             PaperPicker(selected: session.inspectedPaper) { session.inspectedPaper = $0 }
@@ -237,6 +254,7 @@ private struct ExplainChapter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+            StoryArt(scene: .folder)
             if session.permitAnswer == .appliedWithReceipt || session.permitAnswer == .receiptAway {
                 ReceiptExperiment(session: session)
             }
@@ -333,7 +351,10 @@ private struct CardPreview: View {
         let lines = session.phraseCard.sentences.filter { $0.topic != .closing }
         let change = session.lastChange
         NotebookCard {
-            Label("What \(session.name) can say now", systemImage: "text.bubble").font(.headline).foregroundStyle(Color.sage)
+            HStack(spacing: Theme.Spacing.small) {
+                StoryPerson.sam.portrait.frame(width: 38, height: 38)
+                Text("What \(session.name) can say now").font(.headline).foregroundStyle(Color.azzurro)
+            }
             if lines.isEmpty {
                 Text("Nothing is confirmed yet, so \(session.name) can still ask: “\(session.content.story.unsureAnswer)”")
             } else {
@@ -384,7 +405,7 @@ private struct RehearseChapter: View {
     var body: some View {
         let scene = session.content.rehearsal
         VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
-            Text("Answer as Sam. It’s OK to ask for clarification.")
+            Text("Answer as Sam. If you get stuck, ask Giulia.")
                 .foregroundStyle(Color.inkSecondary)
             RehearsalView(pack: session.content, state: session.rehearsal, factsApplied: true,
                           honestFacts: session.facts,

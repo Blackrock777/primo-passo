@@ -15,15 +15,22 @@ struct ComparisonTicket: View {
                 layout {
                     ForEach(DeskCheck.Side.allCases, id: \.self) { side in
                         VStack(spacing: Theme.Spacing.tight) {
-                            Text(practice ? (side == .staff ? "Buddy" : "Sam") : side.title)
-                                .font(.subheadline.bold())
-                                .foregroundStyle(Color.inkSecondary)
+                            if practice {
+                                let person: StoryPerson = side == .staff ? .giulia : .sam
+                                HStack(spacing: Theme.Spacing.small) {
+                                    person.portrait.frame(width: 32, height: 32)
+                                    Text(side == .staff ? "Giulia" : "Sam")
+                                        .font(.headline).foregroundStyle(person.accent)
+                                }
+                            } else {
+                                Text(side.title).font(.subheadline.bold()).foregroundStyle(Color.inkSecondary)
+                            }
                             if case .paper(let paper) = check.selection(for: side) {
                                 PaperVersion(paper: paper, format: check.format(for: side) ?? .original)
-                                    .frame(width: 106, height: 83)
-                                Text(paper.title).font(.headline)
+                                    .frame(width: practice ? 86 : 106, height: practice ? 67 : 83)
+                                if !practice { Text(paper.title).font(.headline) }
                                 if let format = check.format(for: side) {
-                                    Text(format == .both ? "Original + copy" : format.title).font(.subheadline)
+                                    Text(format == .both ? "Original + copy" : format.title).font(.subheadline.bold())
                                 }
                             } else {
                                 Image(systemName: "questionmark.circle.dashed").font(.largeTitle).accessibilityHidden(true)

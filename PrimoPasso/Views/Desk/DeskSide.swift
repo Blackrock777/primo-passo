@@ -30,6 +30,7 @@ struct DeskSide: View {
                         Label(side == .staff ? "Office · What do you need?" : "Student · What did you hear?",
                               systemImage: side == .staff ? "building.columns" : "graduationcap")
                             .font(.headline)
+                            .foregroundStyle(side == .staff ? Color.sage : Color.azzurro)
                             .accessibilityAddTraits(.isHeader)
                             .id("paper")
                         DeskPaperGrid(side: side, selection: selection, wide: vertical == .compact) {
@@ -43,12 +44,12 @@ struct DeskSide: View {
                             .accessibilityLabel("\(result.title). \(result.question)")
                             .id("answer")
                     } else if vertical != .compact {
-                        Text(hint).font(.subheadline).foregroundStyle(Color.inkSecondary)
+                        Text(hint).font(.footnote.weight(.medium)).foregroundStyle(Color.inkSecondary)
                     }
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Theme.Spacing.regular)
-                .padding(.vertical, Theme.Spacing.small)
+                .padding(.vertical, Theme.Spacing.tight)
                 .frame(maxWidth: vertical == .compact ? 740 : 560)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
