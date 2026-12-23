@@ -2,30 +2,37 @@ import SwiftUI
 
 struct HelpView: View {
     @Environment(AppModel.self) private var model
-    @State private var query = ""
-    @State private var noteDraft = ""
+    @Environment(\.dynamicTypeSize) private var type
     @State private var worry = ""
     @State private var router = WorryRouter(classifier: OnDeviceWorryClassifier())
 
     private var allTopics: [HelpTopic] { model.content?.pack.helpTopics ?? [] }
 
-    private var matches: [HelpTopic] {
-        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return allTopics }
-        return allTopics.filter { t in
-            t.title.lowercased().contains(q) || t.keywords.contains { q.contains($0) || $0.contains(q) }
-        }
-    }
-
     var body: some View {
         NavigationStack {
             List {
+                if model.personal.savedQuestions.isEmpty, !type.isAccessibilitySize {
+                    StoryArt(scene: .campus)
+                        .frame(maxWidth: 620)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                if !model.personal.savedQuestions.isEmpty {
+                    Section {
+                        ForEach(model.personal.savedQuestions.reversed()) { question in
+                            Label(question.text, systemImage: "bookmark.fill")
+                                .textSelection(.enabled)
+                        }
+                        .onDelete(perform: deleteQuestions)
+                    } header: {
+                        Text("My questions and notes")
+                    } footer: {
+                        Text("Stored on this device. Swipe to delete.")
+                    }
+                }
                 WorrySection(worry: $worry, router: router, topics: allTopics)
                 Section("Help topics") {
-                    if matches.isEmpty {
-                        Text("No exact match. Browse all topics below, or ask the university desk.")
-                    }
-                    ForEach(matches.isEmpty ? allTopics : matches) { topic in
+                    ForEach(allTopics) { topic in
                         NavigationLink { HelpTopicView(topic: topic) } label: {
                             VStack(alignment: .leading) {
                                 Text(topic.title).font(.headline)
@@ -34,20 +41,6 @@ struct HelpView: View {
                         }
                     }
                 }
-                Section {
-                    if model.personal.savedQuestions.isEmpty {
-                        Text("Save a question from any support card, or write one here.").foregroundStyle(Color.inkSecondary)
-                    }
-                    ForEach(model.personal.savedQuestions) { q in
-                        Label(q.text, systemImage: "bookmark")
-                    }
-                    .onDelete { idx in idx.map { model.personal.savedQuestions[$0].id }.forEach { model.deleteQuestion($0) } }
-                    HStack {
-                        TextField("Write a question", text: $noteDraft, axis: .vertical)
-                        Button("Save") { if model.saveQuestion(noteDraft, resourceID: SavedQuestion.ownQuestion) { noteDraft = "" } }
-                            .disabled(noteDraft.trimmingCharacters(in: .whitespaces).isEmpty || !model.canWrite)
-                    }
-                } header: { Text("My questions and notes") } footer: { Text("Stored only on this device.") }
                 Section("People and places") {
                     ForEach(model.content?.resources(for: model.personal.profile) ?? []) { r in
                         ResourceCard(resource: r, sources: model.content?.sources(r.sourceIDs) ?? []) { q in
@@ -61,13 +54,18 @@ struct HelpView: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Search help, e.g. \"tax code\"")
             .scrollContentBackground(.hidden)
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Help")
         }
         // Leaving the Help tab cancels a lookup in progress. (Not on the section: List rows disappear on scroll.)
         .onDisappear { router.cancel() }
+    }
+
+    private func deleteQuestions(_ offsets: IndexSet) {
+        let newestFirst = Array(model.personal.savedQuestions.reversed())
+        let ids = Set(offsets.map { newestFirst[$0].id })
+        model.commit { $0.savedQuestions.removeAll { ids.contains($0.id) } }
     }
 }
 
@@ -132,13 +130,14 @@ struct SettingsView: View {
 
 /// "What's worrying you?" — free text routed to ONE authored topic. Never shows generated text.
 struct WorrySection: View {
+    @Environment(AppModel.self) private var model
     @Binding var worry: String
     let router: WorryRouter
     let topics: [HelpTopic]
 
     var body: some View {
         Section {
-            TextField("e.g. The office asked for a document I don't have", text: $worry, axis: .vertical)
+            TextField("e.g. I lost my receipt", text: $worry, axis: .vertical)
                 .lineLimit(1...3)
                 .submitLabel(.go)
                 .onSubmit { router.start(worry, topics: topics) }
@@ -147,7 +146,14 @@ struct WorrySection: View {
             } label: {
                 Label("Find the right topic", systemImage: "arrow.turn.down.right")
             }
-            .disabled(worry.trimmingCharacters(in: .whitespaces).isEmpty || router.outcome == .working)
+            .disabled(worry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || router.outcome == .working)
+            Button("Save question for later", systemImage: "bookmark") {
+                if model.saveQuestion(worry, resourceID: SavedQuestion.ownQuestion) {
+                    worry = ""
+                    router.reset()
+                }
+            }
+            .disabled(worry.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.canWrite)
             switch router.outcome {
             case .idle:
                 EmptyView()

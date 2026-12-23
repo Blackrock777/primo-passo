@@ -42,12 +42,26 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PrimoPasso.app/PrimoPasso"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  PrimoPassoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: PrimoPassoUITests
+    dependencies:
+      - target: PrimoPasso
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.primopasso.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: PrimoPasso
 schemes:
   PrimoPasso:
     build:
       targets:
         PrimoPasso: all
         PrimoPassoTests: [test]
+        PrimoPassoUITests: [test]
     test:
       targets:
         - PrimoPassoTests
+        - PrimoPassoUITests

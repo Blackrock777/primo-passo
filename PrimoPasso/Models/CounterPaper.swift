@@ -1,7 +1,9 @@
 /// Illustrations can prompt a question. Choosing one never asserts possession,
 /// changes a task, or records an instruction from an office.
 enum CounterPaper: String, CaseIterable, Identifiable, Sendable {
-    case kit, receipt = "ricevuta", permit = "permesso"
+    case kit, receipt = "ricevuta", permit = "permesso", appointment, passport
+
+    static let storyPapers: [Self] = [.kit, .receipt, .permit]
     var id: String { rawValue }
 
     var title: String {
@@ -9,14 +11,20 @@ enum CounterPaper: String, CaseIterable, Identifiable, Sendable {
         case .kit: "Permit kit"
         case .receipt: "Postal receipt"
         case .permit: "Permit card"
+        case .appointment: "Appointment letter"
+        case .passport: "Passport"
         }
     }
 
+    var noun: String { title.lowercased() }
+
     var storyClue: String {
         switch self {
-        case .kit: "Sam handed this in."
-        case .receipt: "This is what Sam got back."
-        case .permit: "This is what staff asked for. Sam is still waiting for it."
+        case .kit: "Sam sent the kit. Look for the paper Sam kept."
+        case .receipt: "The receipt shows Sam applied."
+        case .permit: "Staff asked for the card. Sam is still waiting for it."
+        case .appointment: "The letter tells Sam when and where to go."
+        case .passport: "This identifies Sam."
         }
     }
 
@@ -25,6 +33,8 @@ enum CounterPaper: String, CaseIterable, Identifiable, Sendable {
         case .kit: "Do you mean the forms for the permit application?"
         case .receipt: "Do you mean the receipt from the post office?"
         case .permit: "Do you mean the residence permit card?"
+        case .appointment: "Do you mean the letter with the appointment details?"
+        case .passport: "Do you mean my passport?"
         }
     }
 }
@@ -53,7 +63,7 @@ struct CounterExchange: Equatable {
         }
     }
 
-    enum Selection: Equatable {
+    enum Selection: Equatable, Sendable {
         case paper(CounterPaper)
         case other
     }

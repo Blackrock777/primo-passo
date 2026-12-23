@@ -1,16 +1,26 @@
 {
   "schemaVersion": 2,
-  "contentVersion": "2026.12.21-counter",
+  "contentVersion": "2026.12.23-desk",
   "locale": "en",
   "researchDate": "2026-12-08",
   "sources": [
+    {
+      "id": "unito-stay",
+      "title": "Residence permit and stay requirements",
+      "issuer": "University of Turin",
+      "url": "https://www.en.unito.it/living-turin/when-you-arrive/residence-permit-and-stay-requirements",
+      "scope": "University of Turin students",
+      "researchDate": "2026-12-23",
+      "editorialStatus": "checkedByAssistant",
+      "note": "The university describes the postal receipt and the separate appointment details."
+    },
     {
       "id": "ade-tin-foreign",
       "title": "Tax identification number for foreign citizens",
       "issuer": "Agenzia delle Entrate (Italian Revenue Agency)",
       "url": "https://www.agenziaentrate.gov.it/portale/web/english/nse/individuals/tax-identification-number-for-foreign-citizens",
       "scope": "Italy — national",
-      "researchDate": "2026-12-08",
+      "researchDate": "2026-12-23",
       "editorialStatus": "checkedByAssistant",
       "note": "Lists consular, Questura, immigration-desk and Revenue Agency office routes. Also describes requesting a duplicate."
     },
@@ -20,13 +30,13 @@
       "issuer": "Politecnico di Torino",
       "url": "https://www.polito.it/en/education/international-students/practical-information/fiscal-code",
       "scope": "Politecnico di Torino students only",
-      "researchDate": "2026-12-08",
+      "researchDate": "2026-12-23",
       "editorialStatus": "checkedByAssistant",
       "note": "The page's opening times are not shown in this app. Follow your appointment confirmation."
     },
     {
       "id": "polizia-permit",
-      "title": "The issuance of the residence permit (Il rilascio del permesso di soggiorno)",
+      "title": "The issuance of the residence permit",
       "issuer": "Polizia di Stato",
       "url": "https://www.poliziadistato.it/articolo/225",
       "scope": "Italy — national",
@@ -40,7 +50,7 @@
       "issuer": "Politecnico di Torino",
       "url": "https://www.polito.it/en/education/international-students/practical-information/residence-permits-and-stay-requirements",
       "scope": "Politecnico di Torino students only",
-      "researchDate": "2026-12-08",
+      "researchDate": "2026-12-23",
       "editorialStatus": "checkedByAssistant",
       "note": "Lists a tax-code copy \"if available\" for first issuance."
     },
@@ -56,7 +66,7 @@
     },
     {
       "id": "asl-to-form",
-      "title": "Voluntary registration form (Allegato 1)",
+      "title": "Voluntary registration form",
       "issuer": "ASL Città di Torino",
       "url": "https://www.aslcittaditorino.it/wp-content/uploads/2024/04/allegato-1-Modulo-Iscrizione-volontaria.pdf",
       "scope": "Turin — ASL Città di Torino",
@@ -76,7 +86,7 @@
     },
     {
       "id": "pisa-constitution",
-      "title": "PISA — constitution (Atto costitutivo)",
+      "title": "PISA — constitution",
       "issuer": "Hosted by Politecnico di Torino",
       "url": "https://www.polito.it/sites/default/files/2022-10/PISA_Atto%20costitutivo.pdf",
       "scope": "Politecnico di Torino student association",
@@ -90,7 +100,7 @@
       "issuer": "Politecnico di Torino",
       "url": "https://www.polito.it/en/education/services-and-life-at-politecnico/welcome-inclusion-and-support/buddy-programme",
       "scope": "PoliTO first-year students",
-      "researchDate": "2026-12-21",
+      "researchDate": "2026-12-23",
       "editorialStatus": "checkedByAssistant",
       "note": "Check your university inbox for a message from a buddy."
     },
@@ -107,8 +117,22 @@
   ],
   "glossary": [
     {
+      "id": "appointment",
+      "term": "Appointment letter",
+      "plain": "Look for the date, time and place of the visit. The University of Turin distinguishes this letter from the postal receipt.",
+      "detail": null,
+      "sourceIDs": ["unito-stay"]
+    },
+    {
+      "id": "passport",
+      "term": "Passport",
+      "plain": "Your travel document with your identity and photo. Ask which pages the office needs.",
+      "detail": null,
+      "sourceIDs": ["unito-stay"]
+    },
+    {
       "id": "permesso",
-      "term": "Residence permit (permesso di soggiorno)",
+      "term": "Residence permit",
       "plain": "The card that shows you may stay in Italy. For a first application, the card comes after fingerprinting if the application is approved.",
       "detail": "Applying and holding the permit are different stages. Say only the stage that is true for you.",
       "sourceIDs": [
@@ -126,7 +150,7 @@
     },
     {
       "id": "ricevuta",
-      "term": "Receipt (ricevuta)",
+      "term": "Receipt",
       "plain": "The post office gives you this paper when you submit the kit. It shows you applied. It doesn’t mean a permit has been issued.",
       "detail": "Keep it safe and bring it to later appointments.",
       "sourceIDs": [
@@ -144,7 +168,7 @@
     },
     {
       "id": "codice-fiscale",
-      "term": "Tax code (codice fiscale)",
+      "term": "Tax code",
       "plain": "A personal code used in many everyday steps in Italy. It must be assigned by the authorities. A code calculated online is not an official assignment.",
       "detail": null,
       "sourceIDs": [
@@ -162,8 +186,8 @@
     },
     {
       "id": "marca-da-bollo",
-      "term": "Revenue stamp (marca da bollo)",
-      "plain": "A €16 stamp, sold at tobacconists (tabacchi), that is part of the permit application.",
+      "term": "Revenue stamp",
+      "plain": "A €16 stamp, sold at tobacconists, that is part of the permit application.",
       "detail": null,
       "sourceIDs": [
         "polito-permits"
@@ -191,7 +215,7 @@
   "tasks": [
     {
       "id": "tax-code",
-      "title": "Request your first Italian tax code (codice fiscale)",
+      "title": "Request your first Italian tax code",
       "shortTitle": "Request your first tax code",
       "summary": "An official tax code is assigned by the authorities. This app never generates one.",
       "symbol": "number.square",
@@ -284,13 +308,14 @@
       ],
       "glossaryIDs": [
         "codice-fiscale",
+        "passport",
         "permesso",
         "questura"
       ]
     },
     {
       "id": "permit-prepare",
-      "title": "Prepare your residence-permit kit (permesso di soggiorno)",
+      "title": "Prepare your residence-permit kit",
       "shortTitle": "Prepare your permit kit",
       "summary": "Gather the copies, stamp and evidence for a first permit application. This does not wait for a tax code.",
       "symbol": "folder",
@@ -358,8 +383,8 @@
         },
         {
           "id": "pk-stamp",
-          "title": "€16 revenue stamp (marca da bollo)",
-          "detail": "Sold at tobacconists (tabacchi).",
+          "title": "€16 revenue stamp",
+          "detail": "Sold at tobacconists.",
           "ifMissing": "Buy one at a tobacconist before you submit the kit.",
           "optional": null,
           "documentID": null,
@@ -548,6 +573,8 @@
       ],
       "glossaryIDs": [
         "questura",
+        "appointment",
+        "passport",
         "ricevuta"
       ]
     },

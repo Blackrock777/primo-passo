@@ -371,10 +371,18 @@ struct RehearsalView: View {
         case .student: ("You could say", "person.wave.2")
         case .guide: ("Primo Passo", "lightbulb")
         }
-        return NotebookCard {
-            Label(who, systemImage: symbol).font(.subheadline).bold()
-                .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
-            Text(node.text).font(node.speaker == .guide ? .body : .title3)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+            if honestFacts != nil, node.speaker != .guide {
+                let student = node.speaker == .student
+                SpeechBubble(person: student ? .sam : .clerk,
+                             speaker: student ? "Sam" : "Clerk · Turin tax office", text: node.text)
+            } else {
+                NotebookCard {
+                    Label(who, systemImage: symbol).font(.subheadline).bold()
+                        .foregroundStyle(node.speaker == .student ? Color.sage : Color.inkSecondary)
+                    Text(node.text).font(node.speaker == .guide ? .body : .title3)
+                }
+            }
             if let note = node.note {
                 Label(note, systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.inkSecondary)
             }
@@ -423,7 +431,6 @@ struct ResourceCard: View {
     let resource: SupportResource
     let sources: [SourceRecord]
     var onSaveQuestion: ((String) -> Void)?
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NotebookCard {
@@ -433,14 +440,11 @@ struct ResourceCard: View {
             Label(resource.whyItHelps, systemImage: "hand.thumbsup").font(.subheadline)
             ForEach(resource.contacts, id: \.value) { c in
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                    Text("\(c.label): \(c.value)").font(.subheadline).textSelection(.enabled)
-                    HStack(spacing: Theme.Spacing.medium) {
-                        if c.requiresInternet {
-                            Label("Needs internet", systemImage: "wifi").font(.caption).foregroundStyle(Color.inkSecondary)
-                        }
-                        if c.kind == .email, let url = URL(string: "mailto:\(c.value)") {
-                            Button("Write email") { openURL(url) }.font(.caption).bold()
-                        }
+                    Text(c.label).font(.subheadline.bold())
+                    Text(c.value).font(.subheadline).textSelection(.enabled)
+                    if c.requiresInternet {
+                        Label("Contact them when you’re online", systemImage: "wifi")
+                            .font(.footnote).foregroundStyle(Color.inkSecondary)
                     }
                 }
             }
@@ -493,9 +497,13 @@ struct NextActionSummary: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-            Label(plan.primary.title, systemImage: "arrow.right.circle.fill")
-                .labelStyle(typeSize.isAccessibilitySize ? AnyLabelStyle(.titleOnly) : AnyLabelStyle(.titleAndIcon))
-                .font(.title3).bold().foregroundStyle(Color.ink)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.small) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "arrow.right.circle.fill").accessibilityHidden(true)
+                }
+                Text(plan.primary.title)
+            }
+            .font(.title3).bold().foregroundStyle(Color.ink)
             Text(plan.primary.reason)
             if showsParallel && !plan.parallel.isEmpty {
                 Text("At the same time").font(.subheadline).bold().foregroundStyle(Color.sage)
@@ -508,11 +516,4 @@ struct NextActionSummary: View {
             }
         }
     }
-}
-
-/// Type-erased label style, so a label can drop its icon at accessibility text sizes.
-struct AnyLabelStyle: LabelStyle {
-    private let make: (Configuration) -> AnyView
-    init<S: LabelStyle>(_ style: S) { make = { AnyView(style.makeBody(configuration: $0)) } }
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }

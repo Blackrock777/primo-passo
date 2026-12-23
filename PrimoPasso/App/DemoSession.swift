@@ -30,15 +30,15 @@ enum DemoBranch: String, CaseIterable, Sendable {
 @MainActor @Observable
 final class DemoSession {
     enum Chapter: Int, CaseIterable {
-        case encounter, explain, rehearse, nextMove, close
+        case encounter, explain, rehearse, check, close
 
         var title: String {
             switch self {
             case .encounter: "Which paper is it?"
             case .explain: "Inside Sam’s folder"
             case .rehearse: "Take Sam’s place"
-            case .nextMove: "Before you leave"
-            case .close: "Back at the counter"
+            case .check: "Catch the mix-up"
+            case .close: "Sam’s next move"
             }
         }
         /// What the main button does next. Named, so "Continue" never hides what happens.
@@ -46,8 +46,8 @@ final class DemoSession {
             switch self {
             case .encounter: "Open Sam’s folder"
             case .explain: "Try the conversation"
-            case .rehearse: "Sam’s next move"
-            case .nextMove: "Back to the counter"
+            case .rehearse: "Compare with a buddy"
+            case .check: "Sam’s next move"
             case .close: "Start my journey"
             }
         }
@@ -57,8 +57,8 @@ final class DemoSession {
             case .encounter: 20
             case .explain: 35
             case .rehearse: 45
-            case .nextMove: 35
-            case .close: 15
+            case .check: 25
+            case .close: 25
             }
         }
     }
@@ -76,6 +76,7 @@ final class DemoSession {
     let store: StateStore
 
     var chapter: Chapter = .encounter
+    var practice = DeskCheck.practice
     var inspectedPaper: CounterPaper?
     private(set) var state: JourneyState
     private(set) var rehearsal: RehearsalState
@@ -240,6 +241,7 @@ final class DemoSession {
 
     func reset() {
         chapter = .encounter
+        practice = .practice
         inspectedPaper = nil
         state = DemoSession.initialState(clock: clock)
         rehearsal = RehearsalEngine.start(content.rehearsal)
@@ -266,7 +268,7 @@ final class DemoSession {
         if chapter.rawValue >= Chapter.rehearse.rawValue, let first = honestChoices.first {
             choose(first.id)
         }
-        if chapter.rawValue >= Chapter.nextMove.rawValue { saveSupportQuestion() }
+        if chapter.rawValue >= Chapter.close.rawValue { saveSupportQuestion() }
         go(to: chapter)
     }
     #endif

@@ -1,15 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// "Arrival notebook" palette: warm paper, deep-blue ink, restrained green and terracotta.
+/// The students wear blue and red. Green is reserved for confirmation and progress.
 /// Every colour has a dark-mode pair; status is never shown by colour alone.
 extension Color {
-    static let paper = Color(light: 0xF7F1E6, dark: 0x16181E)
-    static let card = Color(light: 0xFFFCF6, dark: 0x22252E)
-    static let ink = Color(light: 0x162E3E, dark: 0xE4E9F5)
-    static let inkSecondary = Color(light: 0x4A5876, dark: 0xA9B3C9)
-    static let sage = Color(light: 0x126251, dark: 0x86C9A2)
-    static let terracotta = Color(light: 0xA33C22, dark: 0xEE9A78)
+    static let paper = Color(light: 0xFFFAF1, dark: 0x101727)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1C263C)
+    static let ink = Color(light: 0x142141, dark: 0xFFF9EE)
+    static let inkSecondary = Color(light: 0x424F68, dark: 0xC2CCE1)
+    static let sage = Color(light: 0x00654F, dark: 0x86D9B6)
+    static let terracotta = Color(light: 0xB5321F, dark: 0xFF9C80)
+    static let azzurro = Color(light: 0x1C45C1, dark: 0xA3BFFF)
+    static let pomodoro = Color(light: 0xEC4127, dark: 0xFF8F73)
 
     init(light: UInt32, dark: UInt32) {
         self.init(uiColor: UIColor { traits in
@@ -46,6 +48,7 @@ struct NotebookCard<Content: View>: View {
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = .ink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -54,7 +57,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.paper)
-            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
+            .background(tint.opacity(configuration.isPressed ? 0.8 : 1), in: .rect(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -62,6 +65,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -70,8 +74,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Theme.Spacing.regular)
             .foregroundStyle(Color.ink)
-            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .capsule)
-            .overlay { Capsule().strokeBorder(Color.ink.opacity(0.25)) }
+            .background(Color.card.opacity(configuration.isPressed ? 0.7 : 1), in: .rect(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25))
+            .overlay { RoundedRectangle(cornerRadius: type.isAccessibilitySize ? Theme.Radius.control : 25).strokeBorder(Color.ink.opacity(0.25)) }
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -91,7 +95,7 @@ struct StatusBadge: View {
 
 struct DemoLabel: View {
     var body: some View {
-        Label("Practice with Sam · Fictional student", systemImage: "theatermasks")
+        Text("Sam · Practice")
             .font(.caption).bold()
             .padding(.horizontal, Theme.Spacing.medium).padding(.vertical, Theme.Spacing.tight)
             .foregroundStyle(Color.terracotta)

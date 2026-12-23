@@ -1,20 +1,31 @@
 import SwiftUI
 
-/// A speech bubble rendered as real text, so it scales with Dynamic Type and is read by VoiceOver.
+/// Speakers stay identifiable without relying on colour or the portraits.
 struct SpeechBubble: View {
+    let person: StoryPerson
     let speaker: String
     let text: String
-    var tint: Color = .ink
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-            Text(speaker).font(.caption).bold().foregroundStyle(Color.inkSecondary)
-            Text(text).font(.system(.title2, design: .serif, weight: .semibold)).foregroundStyle(tint)
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.small))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.medium))
+        layout {
+            person.portrait.frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Text(speaker)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(person.accent)
+                Text(text)
+                    .font(.system(.title3, design: .serif, weight: .semibold))
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(Theme.Spacing.regular)
+        .padding(Theme.Spacing.medium)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(tint.opacity(0.3)) }
+        .background(person.accent.opacity(0.085), in: .rect(cornerRadius: Theme.Radius.control))
         .accessibilityElement(children: .combine)
     }
 }

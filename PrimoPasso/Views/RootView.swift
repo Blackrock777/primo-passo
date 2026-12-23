@@ -24,71 +24,12 @@ struct RootView: View {
             Text(model.notice?.message ?? "")
         }
         .task {
+            #if DEBUG
+            // A temporary journey has no authority over the device's reminders.
+            if model.personalStore is InMemoryStateStore { return }
+            #endif
             // Remove orphaned or duplicate pending reminders left from a previous run.
             await model.reconcileReminders()
         }
-    }
-}
-
-struct LaunchView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.verticalSizeClass) private var vertical
-    @Environment(\.dynamicTypeSize) private var type
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.page) {
-                ViewThatFits(in: .horizontal) {
-                    HStack { location; Spacer(); offline }
-                    VStack(alignment: .leading, spacing: Theme.Spacing.small) { location; offline }
-                }
-                TurinPostcard()
-                    .frame(maxWidth: vertical == .compact ? 285 : 520)
-                    .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-                    Text("Primo Passo")
-                        .font(.system(.largeTitle, design: .serif, weight: .black))
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Your first visit to an Italian office")
-                        .font(.title3.bold())
-                    Text("You ask for a tax code. They ask for a permit. All you have is a receipt. What do you say?")
-                        .font(.body)
-                        .foregroundStyle(Color.inkSecondary)
-                }
-                VStack(spacing: Theme.Spacing.small) {
-                    Button { model.startStory() } label: {
-                        Label("Try Sam’s story · 3 min", systemImage: "ticket")
-                            .multilineTextAlignment(.center)
-                    }
-                    .buttonStyle(PrimaryButtonStyle(tint: .sage))
-                    Button { model.startJourney() } label: {
-                        Label("My journey", systemImage: "figure.walk")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                }
-                Divider()
-                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                    Text("Already at the counter?")
-                        .font(.subheadline).foregroundStyle(Color.inkSecondary)
-                    CounterBoardButton()
-                }
-            }
-            .foregroundStyle(Color.ink)
-            .padding(type.isAccessibilitySize ? Theme.Spacing.regular : Theme.Spacing.large)
-            .frame(maxWidth: 568, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Color.paper.ignoresSafeArea())
-    }
-
-    private var location: some View {
-        Label("TURIN, ITALY", systemImage: "tram.fill")
-            .font(.caption.bold()).tracking(1.5)
-            .foregroundStyle(Color.terracotta)
-    }
-
-    private var offline: some View {
-        Label("Works offline", systemImage: "checkmark.seal")
-            .font(.caption.bold()).foregroundStyle(Color.sage)
     }
 }

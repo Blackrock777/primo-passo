@@ -1,23 +1,24 @@
 import SwiftUI
 
 struct MainTabView: View {
+    private enum Section: Int { case today, journey, help }
     @State private var selection = MainTabView.initialTab
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab("Today", systemImage: "sun.horizon", value: 0) { TodayView() }
-            Tab("My Journey", systemImage: "map", value: 1) { JourneyListView() }
-            Tab("Help", systemImage: "person.2", value: 2) { HelpView() }
+            Tab("Today", systemImage: "sun.horizon", value: Section.today) { TodayView() }
+            Tab("My Journey", systemImage: "map", value: Section.journey) { JourneyListView() }
+            Tab("Help", systemImage: "person.2", value: Section.help) { HelpView() }
         }
     }
 
     /// Debug-only `-tab N` launch argument, for screenshots.
-    private static var initialTab: Int {
+    private static var initialTab: Section {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-tab"), i + 1 < args.count, let n = Int(args[i + 1]) { return n }
+        if let i = args.firstIndex(of: "-tab"), i + 1 < args.count, let n = Int(args[i + 1]), let tab = Section(rawValue: n) { return tab }
         #endif
-        return 0
+        return .today
     }
 }
 
@@ -54,6 +55,7 @@ struct StoreHealthBanner: View {
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @State private var editingProfile = false
     @State private var recordingVisit = false
     @State private var addingAppointment = false
@@ -64,16 +66,25 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.regular) {
                     StoreHealthBanner()
+                    if !model.personal.instructions.isEmpty {
+                        NavigationLink { InstructionsView() } label: {
+                            VisitNotesLink(instructions: model.personal.instructions)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if let engine = model.engine {
                         let plan = engine.plan(state: model.personal, clock: model.clock)
                         // Hero: the one thing to do next, visually distinct from everything below.
                         VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
-                            Text("Your next step".uppercased())
+                            if model.personal.instructions.isEmpty, !type.isAccessibilitySize {
+                                StoryArt(scene: .tram)
+                            }
+                            Text("Your next step in Turin".uppercased())
                                 .font(.caption).bold().tracking(0.8)
-                                .foregroundStyle(Color.sage)
+                                .foregroundStyle(Color.azzurro)
                             NextActionSummary(plan: plan, showsParallel: false)
                             actionLink(plan.primary)
-                                .buttonStyle(PrimaryButtonStyle(tint: .sage))
+                                .buttonStyle(PrimaryButtonStyle(tint: .azzurro))
                             if case .task(let id) = plan.primary.kind {
                                 NavigationLink { TaskSupportView(taskID: id) } label: {
                                     Label("Who can help with this", systemImage: "person.2")
@@ -96,11 +107,11 @@ struct TodayView: View {
                                 }
                             }
                         }
-                        .padding(Theme.Spacing.page)
+                        .padding(Theme.Spacing.regular)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: Theme.Radius.card))
+                        .background(Color.card, in: .rect(cornerRadius: Theme.Radius.card))
                         .overlay {
-                            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.sage.opacity(0.35), lineWidth: 1.5)
+                            RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Color.ink.opacity(0.1))
                         }
                         .accessibilityElement(children: .contain)
                         if case .scope(let reason) = plan.primary.kind,
@@ -111,6 +122,7 @@ struct TodayView: View {
                             }
                         }
                     }
+                    CounterBoardButton()
                     NotebookCard {
                         Text("Before your visit").font(.headline)
                         if hasCard {
@@ -129,7 +141,6 @@ struct TodayView: View {
                             Text("Confirm what is true, and the card writes the sentences for you.")
                                 .font(.subheadline).foregroundStyle(Color.inkSecondary)
                         }
-                        CounterBoardButton()
                         NavigationLink { PersonalRehearsalView() } label: {
                             Label("Rehearse the counter moment", systemImage: "theatermasks").frame(minHeight: 44, alignment: .leading)
                         }
@@ -141,28 +152,17 @@ struct TodayView: View {
                         }
                     }
                     appointments
-                    NotebookCard {
-                        Text("After your visit").font(.headline)
-                        Button { recordingVisit = true } label: {
-                            Label("After my visit: what did they ask?", systemImage: "square.and.pencil")
-                                .frame(minHeight: 44, alignment: .leading)
-                        }
-                        .font(.body).bold()
-                        .disabled(!model.canWrite)
-                        if !model.personal.instructions.isEmpty {
-                            let open = model.personal.instructions.filter { !$0.resolved }.count
-                            NavigationLink { InstructionsView() } label: {
-                                Label(open > 0 ? "What staff asked you to do (\(open) to do)" : "What staff asked you to do",
-                                      systemImage: "list.bullet.clipboard")
-                                    .frame(minHeight: 44, alignment: .leading)
-                            }
-                        }
-                    }
-                    Button { editingProfile = true } label: {
-                        Label(model.personal.profile == StudentProfile() ? "Tell us your situation" : "Review my answers",
-                              systemImage: "person.text.rectangle")
+                    Button("Record what staff asked", systemImage: "square.and.pencil") {
+                        recordingVisit = true
                     }
                     .buttonStyle(SecondaryButtonStyle())
+                    .disabled(!model.canWrite)
+                    if model.route != .needsMoreInfo {
+                        Button("Review my answers", systemImage: "person.text.rectangle") {
+                            editingProfile = true
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
                     Text("Your answers stay on this device.").font(.footnote).foregroundStyle(Color.inkSecondary)
                 }
                 .foregroundStyle(Color.ink)
@@ -244,7 +244,9 @@ struct TodayView: View {
                         .frame(minHeight: 44)
                 }
             }
-            Button { addingAppointment = true } label: { Label("Record an appointment", systemImage: "calendar.badge.plus") }
+            Button { addingAppointment = true } label: {
+                Label("Record an appointment", systemImage: "calendar.badge.plus").frame(minHeight: 44)
+            }
                 .disabled(!model.canWrite)
         }
     }

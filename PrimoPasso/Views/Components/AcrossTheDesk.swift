@@ -1,96 +1,71 @@
 import SwiftUI
 
-/// Lay one device between two people. A tap at either edge changes the
-/// same local selection. This view has no access to the student's records.
+/// Neither side has access to records. Review leaves this view before
+/// the student can see or save personal information.
 struct AcrossTheDesk: View {
-    @Binding var exchange: CounterExchange
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
+    @Binding var check: DeskCheck
+    let oneSide: () -> Void
+    let review: () -> Void
+    let close: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            DeskSide(exchange: $exchange, staff: true)
+            DeskSide(check: $check, side: .staff)
                 .rotationEffect(.degrees(180))
-                .background(Color.sage.opacity(0.08))
-            Divider()
-            DeskSide(exchange: $exchange, staff: false)
-            Divider()
-            Button(exchange.question == nil ? "Close facing view" : "Use this question") {
-                dismiss()
+                .background(Color.sage.opacity(0.11))
+                .accessibilitySortPriority(1)
+            HStack(spacing: 0) {
+                Color.sage
+                Color.card
+                Color.terracotta
             }
-            .buttonStyle(PrimaryButtonStyle(tint: .sage))
-            .frame(maxWidth: 520)
-            .padding(.horizontal, Theme.Spacing.regular)
+            .frame(width: 60, height: 4)
+            .clipShape(.capsule)
+            .frame(maxWidth: .infinity)
+            .background(Color.ink.opacity(0.12))
+            .accessibilityHidden(true)
+            DeskSide(check: $check, side: .student)
+                .background(Color.azzurro.opacity(0.075))
+                .accessibilitySortPriority(2)
+            Divider()
+            HStack(spacing: Theme.Spacing.small) {
+                Button("Close board", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(.glass)
+                if type.isAccessibilitySize {
+                    Button(check.result == nil ? "Solo" : "Review", action: check.result == nil ? oneSide : review)
+                        .accessibilityLabel(check.result == nil ? "One-sided board" : "Review privately")
+                        .buttonStyle(PrimaryButtonStyle(tint: .sage))
+                } else if check.result != nil {
+                    Button("Review privately", action: review)
+                        .buttonStyle(PrimaryButtonStyle(tint: .azzurro))
+                } else {
+                    Button("One-sided board", systemImage: "rectangle.portrait", action: oneSide)
+                        .buttonStyle(SecondaryButtonStyle())
+                }
+                Button("Clear both sides", systemImage: "arrow.counterclockwise") {
+                    check = DeskCheck()
+                }
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .buttonStyle(.glass)
+            }
+            .frame(maxWidth: 550)
+            .padding(.horizontal, Theme.Spacing.medium)
             .padding(.vertical, Theme.Spacing.small)
         }
         .background(Color.paper.ignoresSafeArea())
         .foregroundStyle(Color.ink)
-        .onChange(of: exchange.selection) {
-            if let question = exchange.question { AccessibilityNotification.Announcement(question).post() }
-        }
-    }
-}
-
-private struct DeskSide: View {
-    @Binding var exchange: CounterExchange
-    let staff: Bool
-
-    var body: some View {
-        ViewThatFits(in: .vertical) {
-            controls.fixedSize(horizontal: false, vertical: true)
-            ScrollView { controls }
-        }
-        .frame(maxHeight: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(staff ? "Facing staff" : "Facing student")
-    }
-
-    private var controls: some View {
-        VStack(spacing: Theme.Spacing.small) {
-            Text(staff ? "Which document do you mean?" : "Place the phone between you")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Text(exchange.question ?? (staff ? "Tap a picture to show the student." : "Either person can tap. Both sides change."))
-                .font(.subheadline)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Color.sage)
-            PaperPicker(selected: exchange.paper, feedback: !staff) { exchange.select(.paper($0)) }
-            Button {
-                exchange.select(.other)
-            } label: {
-                Label("Something else", systemImage: exchange.selection == .other ? "checkmark.circle.fill" : "pencil")
-                    .frame(minHeight: 44)
+        .onChange(of: check.result) {
+            if let result = check.result {
+                AccessibilityNotification.Announcement("\(result.title). \(result.question)").post()
             }
-            .font(.subheadline.bold())
-            .accessibilityAddTraits(exchange.selection == .other ? .isSelected : [])
         }
-        .padding(Theme.Spacing.medium)
-        .frame(maxWidth: 540)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// A rehearsal is disposable, even when opened from the story's last page.
-struct PracticeDeskButton: View {
-    @State private var exchange = CounterExchange()
-    @State private var presented = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.small) {
-            Button {
-                exchange.select(nil)
-                presented = true
-            } label: {
-                Label("Try face to face", systemImage: "person.2")
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .fullScreenCover(isPresented: $presented) {
-                AcrossTheDesk(exchange: $exchange)
-            }
-            if let question = exchange.question {
-                Text(question).font(.headline).foregroundStyle(Color.sage)
-            } else {
-                Text("Lay the phone between two people. Tap a paper from either side.")
-                    .font(.footnote).foregroundStyle(Color.inkSecondary)
+        .onChange(of: check.commonPaper) {
+            if let paper = check.commonPaper {
+                AccessibilityNotification.Announcement("\(paper.title). Each choose original, copy or both.").post()
             }
         }
     }
