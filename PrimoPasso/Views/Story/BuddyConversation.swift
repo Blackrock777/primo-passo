@@ -7,10 +7,15 @@ struct BuddyConversation: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var lineFocused: Bool
     @State private var showLine = false
+    @State private var chatting = false
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        if wide {
+        if chatting, let guide = model.content {
+            GiuliaChatView(guide: guide, profile: StudentProfile()) { chatting = false }
+                .presentationDetents([.large])
+        } else if wide {
             conversation.presentationSizing(.form)
         } else {
             conversation
@@ -45,6 +50,10 @@ struct BuddyConversation: View {
                             }
                             .buttonStyle(PrimaryButtonStyle(tint: .azzurro))
                         }
+                        Button("Ask your own question", systemImage: "bubble.left.fill") {
+                            chatting = true
+                        }
+                        .font(.subheadline.bold()).frame(minHeight: 44)
                         Text("Practice with fictional students. Confirm requirements with the office.")
                             .font(.footnote).foregroundStyle(Color.inkSecondary)
                             .id("end")

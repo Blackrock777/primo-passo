@@ -8,7 +8,17 @@ An offline SwiftUI app for international students in Turin. Rehearse a first tax
 | --- | --- | --- |
 | ![Sam and Giulia in front of the Mole Antonelliana](docs/screenshots/desk/home.png) | ![Giulia helps Sam practise a line about waiting for a permit](docs/screenshots/desk/classmate.png) | ![Sam and Giulia compare passport versions](docs/screenshots/desk/practice.png) |
 
-*Native iPhone Simulator captures. [See the iPad layout](docs/screenshots/desk/ipad.png). All dialogue is scripted and available offline. Sam and Giulia are fictional.*
+*Native iPhone Simulator captures. [See the iPad layout](docs/screenshots/desk/ipad.png). Sam and Giulia are fictional.*
+
+## Chat with Giulia offline
+
+Open **Ask Giulia** from Home or Help and type a question. Inside Sam’s story choose **Ask Giulia → Ask your own question**. Try “I lost my postal receipt”, then “Actually it’s at home”. Giulia changes the practice line. Check **Guide sources** or save the new line in Help. Story chat cannot save anything.
+
+| Start a chat | Ask about a lost receipt | Correct one detail |
+| --- | --- | --- |
+| ![Offline questions for Giulia](docs/screenshots/chat/welcome.png) | ![A practice line to ask about a missing receipt](docs/screenshots/chat/receipt.png) | ![The follow-up recognises the receipt is at home](docs/screenshots/chat/home.png) |
+
+Apple’s on-device Foundation Models framework interprets free text when available. It generates a topic and request type. The app supplies the actual wording, sources and questions. A bundled matcher and the same guide work without Apple Intelligence. Closing the chat discards its history. [How the offline chat works and how to test it](docs/OFFLINE-CHAT.md).
 
 ## Try the story alone
 
@@ -41,7 +51,7 @@ python3 -B -I tools/test_source_review.py
 python3 -B tools/package_challenge.py
 ```
 
-The last command packages the local Xcode project, sources, tests, resources, artwork credits and AI log into `build/PrimoPasso.zip` for offline rehearsal. No login, network service, remote dependency, camera, microphone, downloaded voice or Apple Intelligence model is needed for the story or document check. The Help classifier has a local keyword fallback. Contact details are selectable text. Contacting an office is separate.
+The last command packages the local Xcode project, sources, tests, resources, artwork credits and AI log into `build/PrimoPasso.zip` for offline rehearsal. No login, network service, remote dependency, camera, microphone, downloaded voice or Apple Intelligence model is needed for the story or document check. Both Giulia and the Help topic finder have local fallbacks. Contact details are selectable text. Contacting an office is separate.
 
 Debug launch arguments include `-demoChapter N` (0–4), `-demoBranch receiptAway`, `-openJourney`, `-tab N`, `-temporaryJourney` and `-seedPersonal`. The last two use a temporary in-memory journey.
 
@@ -56,7 +66,10 @@ Read the [illustrated redesign notes](docs/DESIGN-REVIEW.md), [artwork credits a
 | ProgressStore | `Services/ProgressStore.swift` | Atomic Codable file store, schema v2 with v1 migration. A newer schema locks writes; unreadable files are moved aside with unique names |
 | StateTransitions | `Services/StateTransitions.swift` | The only way task statuses change; keeps tasks, card facts and later steps consistent |
 | ReminderService | `Services/ReminderService.swift` | Notification scheduling behind an injectable `NotificationScheduler`; deterministic IDs |
-| WorryRouter | `Services/WorryRouter.swift` + `OnDeviceWorryClassifier.swift` | "What's worrying you?": the on-device Foundation Models picks one bundled topic ID; keyword fallback; never shows generated text |
+| GiuliaLanguage | `Services/GiuliaLanguage.swift` | On-device guided generation for an English question and optional previous subject. |
+| GiuliaChat | `Services/GiuliaChat.swift` | Bounded chat history, cancellation, model deadline and local fallback. |
+| GiuliaReply | `Models/GiuliaReply.swift` | Renders an authored answer, supporting sources and a line to practise. |
+| WorryRouter | `Services/WorryRouter.swift` + `OnDeviceWorryClassifier.swift` | Reuses the same model schema to find one bundled Help topic with keyword fallback. |
 | SpeechService | `Services/SpeechService.swift` | Reads the large card aloud with a built-in English voice (offline) |
 | CounterExchange | `Models/CounterPaper.swift` | Ephemeral read-back and optional follow-up. No write path to situation facts. |
 | DeskCheck | `Models/DeskCheck.swift` | Compares two independent answers and invalidates obsolete version choices. |
