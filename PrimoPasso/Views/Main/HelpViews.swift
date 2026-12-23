@@ -57,6 +57,7 @@ struct HelpView: View {
             .scrollContentBackground(.hidden)
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Help")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { GiuliaEntry() } }
         }
         // Leaving the Help tab cancels a lookup in progress. (Not on the section: List rows disappear on scroll.)
         .onDisappear { router.cancel() }

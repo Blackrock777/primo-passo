@@ -9,8 +9,8 @@ struct ArrivalInvitation: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.page) {
             if !type.isAccessibilitySize {
                 ViewThatFits(in: .horizontal) {
-                    HStack { city; Spacer(); offline }
-                    VStack(alignment: .leading) { city; offline }
+                    HStack { city; Spacer(); GiuliaEntry(showOffline: true) }
+                    VStack(alignment: .leading) { city; GiuliaEntry(showOffline: true) }
                 }
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
@@ -38,10 +38,10 @@ struct ArrivalInvitation: View {
             .accessibilityLabel("Try Sam’s story, 3 minutes")
             .accessibilityHint("Practice with fictional students. Nothing changes in your own journey.")
             actions
-            if type.isAccessibilitySize { offline }
+            if type.isAccessibilitySize { GiuliaEntry(showOffline: true) }
         }
         .padding(.horizontal, type.isAccessibilitySize ? Theme.Spacing.regular : Theme.Spacing.large)
-        .padding(.vertical, Theme.Spacing.large)
+        .padding(.vertical, Theme.Spacing.regular)
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
     }
@@ -53,12 +53,6 @@ struct ArrivalInvitation: View {
             Image(systemName: "mappin.and.ellipse").foregroundStyle(Color.terracotta)
         }
         .font(.subheadline.bold())
-    }
-
-    private var offline: some View {
-        Label("Works offline", systemImage: "checkmark.seal.fill")
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Color.sage)
     }
 
     private var actions: some View {

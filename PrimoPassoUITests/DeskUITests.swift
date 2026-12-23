@@ -147,6 +147,77 @@ final class DeskUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Visit notes"].exists)
     }
 
+    func testOfflineChatAndPrivateSave() {
+        start(["-guideOnly"])
+        tap("Ask Giulia")
+        XCTAssertTrue(app.buttons["I lost my postal receipt"].waitForExistence(timeout: 4))
+        capture("Chat welcome")
+        tap("I lost my postal receipt")
+        XCTAssertTrue(app.staticTexts["Missing postal receipt"].waitForExistence(timeout: 3))
+        capture("Chat reply")
+        tap("It’s at home")
+        let line = "My receipt is at home. Can you tell me what to do next?"
+        XCTAssertTrue(app.staticTexts[line].waitForExistence(timeout: 4))
+        capture("Chat followup")
+        let saves = app.buttons.matching(NSPredicate(format: "label == %@", "Save line in Help"))
+        XCTAssertEqual(saves.count, 2)
+        saves.element(boundBy: 1).tap()
+        XCTAssertTrue(app.buttons["Saved in Help"].waitForExistence(timeout: 3))
+        tap("Clear chat")
+        XCTAssertFalse(app.staticTexts[line].exists)
+        tap("Close chat")
+        tap("My journey")
+        tap("Help")
+        XCTAssertTrue(app.staticTexts[line].waitForExistence(timeout: 4))
+        tap("Ask Giulia")
+        XCTAssertTrue(app.buttons["I lost my postal receipt"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["Missing postal receipt"].exists)
+    }
+
+    func testLargestChatSizeAndSources() {
+        start(["-guideOnly", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        tap("Ask Giulia")
+        tap("How do I ask for a tax code?")
+        XCTAssertTrue(app.staticTexts["Tax code"].waitForExistence(timeout: 4))
+        capture("Chat large")
+        tap("Guide sources")
+        let detail = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Background for this topic")).firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 4))
+        tap("Close chat")
+    }
+
+    func testTypeAtHome() {
+        start(["-guideOnly"])
+        tap("Ask Giulia")
+        let input = app.textFields["GiuliaComposer"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        input.typeText("Could we talk about my passport?")
+        tap("Send question")
+        XCTAssertTrue(app.staticTexts["Passport"].waitForExistence(timeout: 4))
+    }
+
+    func testTypedPracticeChatCannotSave() {
+        start(["-guideOnly"])
+        tap("Try Sam’s story, 3 minutes")
+        tap("Ask Giulia")
+        tap("Ask your own question")
+        let input = app.textFields["GiuliaComposer"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
+        input.typeText("I left my receipt at home")
+        capture("Typed message")
+        tap("Send question")
+        XCTAssertTrue(app.staticTexts["Receipt at home"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Save line in Help"].exists)
+        tap("Close chat")
+        tap("Back to Sam")
+        tap("Close the story")
+        tap("My journey")
+        XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Visit notes"].exists)
+    }
+
     func testStoryAlone() {
         start()
         tap("Try Sam’s story, 3 minutes")
